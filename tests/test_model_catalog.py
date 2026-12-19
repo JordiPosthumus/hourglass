@@ -8,6 +8,10 @@ import model_store
 import hourglass
 
 class CatalogTests(unittest.TestCase):
+    def llama_props(self):
+        return {'model_alias':'served-alias','chat_template_caps':{'supports_reasoning_effort':True},
+                'chat_template':"[gMASK]<sop>\n{%- set effective_reasoning_effort = reasoning_effort if reasoning_effort is defined and reasoning_effort in ['low', 'high'] else 'max' -%}\n{%- if effective_reasoning_effort is not none -%}<|system|>Reasoning Effort: {{ effective_reasoning_effort | capitalize }}{%- endif -%}",
+                'default_generation_settings':{'n_ctx':262144,'params':{'n_predict':-1}},'total_slots':4}
     def inspect(self, docs, url='http://example.invalid:8000'):
         seen=[]
         def read(url):
@@ -29,6 +33,40 @@ class CatalogTests(unittest.TestCase):
         for malformed in (None,False,4,{},[{'key':'a','loaded_instances':[None,2,{'id':'a','config':3}]}]):
             result=self.inspect({'/v1/models':{'data':[{'id':'a','top_provider':3}]},'/api/v1/models':{'models':malformed}})
             self.assertIsNone(result['models'][0]['context_length'])
+    def test_llama_template_efforts_and_fallback_are_model_scoped(self):
+        props=self.llama_props()
+        docs={'/v1/models':{'data':[{'id':'served-alias','owned_by':'llamacpp'}]},'/props':props}
+        result=self.inspect(docs);row=result['models'][0]
+        reasoning=row['metadata']['chat_template_reasoning']
+        self.assertEqual(reasoning['levels'],['low','high','max'])
+        self.assertEqual(reasoning['default'],'max')
+        self.assertEqual(reasoning['format'],'chat-template')
+        self.assertEqual(reasoning['source'],'/props chat_template')
+        self.assertEqual(len(reasoning['template_sha256']),64)
+        self.assertEqual(row['context_length'],262144)
+        self.assertIsNone(row['max_output_tokens'])
+        self.assertNotIn('chat_template',row['metadata'])
+        self.assertIn({'label':'Parallel slots','value':4,'source':'/props'},result['reported'])
+        for models in [[{'id':'different','owned_by':'llamacpp'}],
+                       [{'id':'served-alias','owned_by':'llamacpp'},{'id':'another','owned_by':'llamacpp'}],
+                       [{'id':'served-alias','owned_by':'other'}]]:
+            docs['/v1/models']['data']=models
+            self.assertTrue(all('chat_template_reasoning' not in r['metadata'] for r in self.inspect(docs)['models']))
+
+    def test_llama_flags_defaults_or_unrecognized_templates_do_not_invent_levels(self):
+        original=self.llama_props()['chat_template']
+        for template in ['', 'reasoning_effort', original.replace("['low', 'high']","['low', 'ultra']"),
+                         original.replace("['low', 'high']","['low', 'low']"),
+                         original.replace("else 'max'","else some_variable"),
+                         '{# '+original+' #}', original+original,
+                         original.replace('{{ effective_reasoning_effort | capitalize }}','unused')]:
+            props=self.llama_props();props['chat_template']=template
+            self.assertIsNone(catalog.llama_template_reasoning(props))
+        for caps in [None,{},False,{'supports_reasoning_effort':False}]:
+            props=self.llama_props();props['chat_template_caps']=caps
+            self.assertIsNone(catalog.llama_template_reasoning(props))
+        props=self.llama_props();props['chat_template']=original.replace("'",'"')
+        self.assertEqual(catalog.llama_template_reasoning(props)['levels'],['low','high','max'])
     def test_loaded_alias_context(self):
         result=self.inspect({'/v1/models':{'data':[{'id':'alias'}]},'/api/v1/models':{'models':[{'key':'disk/model','max_context_length':262144,'loaded_instances':[{'id':'alias','config':{'context_length':131072}}]}]}})
         self.assertEqual(result['models'][0]['context_length'],131072)
@@ -84,9 +122,45 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(rows[0]['context_length'],131072)
         self.assertFalse(rows[1]['loaded'])
     def test_lms_only_read_commands(self):
-        with patch.object(catalog,'lms_binary',return_value='lms'),patch.object(catalog,'lms_json',side_effect=[[],[],{'running':True,'port':1235}]) as call:
+        with patch.object(catalog,'lms_binary',return_value='lms'),patch.object(catalog,'lms_json',side_effect=[[],[],{'running':True,'port':1235}]) as call,patch.object(catalog,'read_endpoint',return_value={}) as read:
             self.assertEqual(catalog.lmstudio()['base_url'],'http://127.0.0.1:1235/v1')
             self.assertEqual([c.args[1] for c in call.call_args_list],[['ls','--llm','--variants','--json'],['ps','--json'],['server','status','--json']])
+            read.assert_called_once_with('http://127.0.0.1:1235/api/v1/models',None)
+
+    def test_native_thinking_matches_variants_and_loaded_aliases(self):
+        reasoning={'allowed_options':['off','on'],'default':'on'}
+        native=[{'key':'vendor/model','capabilities':{'reasoning':reasoning},'variants':['vendor/model@q4','vendor/model@q8'],
+                 'loaded_instances':[{'id':'alias','config':{'context_length':131072}}]}]
+        disk=[{'model':{'modelKey':'vendor/model','maxContextLength':262144},'variants':[{'modelKey':'vendor/model@q4'},{'modelKey':'vendor/model@q8'}]},
+              {'modelKey':'vendor/model-other','maxContextLength':65536}]
+        loaded=[{'modelKey':'vendor/model','selectedVariant':'vendor/model@q4','identifier':'alias','contextLength':131072}]
+        rows=catalog.normalize_lms(disk,loaded,native)
+        for row in rows:
+            if row['model_id']=='vendor/model-other':self.assertEqual(row['metadata'],{})
+            else:self.assertEqual(row['metadata']['capabilities']['reasoning'],reasoning)
+        self.assertEqual(rows[0]['context_length'],131072)
+        inspected=self.inspect({'/v1/models':{'data':[{'id':'alias'},{'id':'vendor/model@q8'},{'id':'unrelated'}]},'/api/v1/models':{'models':native}})
+        self.assertEqual(inspected['models'][0]['metadata']['capabilities']['reasoning'],reasoning)
+        self.assertEqual(inspected['models'][1]['metadata']['capabilities']['reasoning'],reasoning)
+        self.assertNotIn('capabilities',inspected['models'][2]['metadata'])
+
+    def test_library_survives_missing_native_metadata_and_never_starts_server(self):
+        for running,status in [(False,None),(True,401),(True,404)]:
+            with patch.object(catalog,'lms_binary',return_value='lms'),patch.object(catalog,'lms_json',side_effect=[[{'modelKey':'downloaded'}],[],{'running':running,'port':1234}]),patch.object(catalog,'read_endpoint',return_value={'status':status,'error':'HTTP '+str(status)}) as read:
+                result=catalog.lmstudio()
+            self.assertEqual(result['models'][0]['model_id'],'downloaded')
+            self.assertEqual(result['models'][0]['metadata'],{})
+            self.assertEqual(read.call_count,int(running))
+
+    def test_local_library_key_is_scoped_to_actual_cli_port(self):
+        for endpoint in ['http://remote.invalid:1234/v1','http://127.0.0.1:4321/v1','https://localhost:1234/v1']:
+            with patch.object(catalog,'lms_binary',return_value='lms'),patch.object(catalog,'lms_json',side_effect=[[],[],{'running':True,'port':1234}]),patch.object(catalog,'read_endpoint') as read:
+                with self.assertRaisesRegex(ValueError,'different endpoint'):catalog.lmstudio('test-secret',endpoint)
+                read.assert_not_called()
+        with patch.object(catalog,'lms_binary',return_value='lms'),patch.object(catalog,'lms_json',side_effect=[[],[],{'running':True,'port':1234}]),patch.object(catalog,'read_endpoint',return_value={'status':200,'data':{'models':[]}}) as read:
+            result=catalog.lmstudio('test-secret','http://localhost:1234/v1')
+            read.assert_called_once_with('http://127.0.0.1:1234/api/v1/models','test-secret')
+            self.assertNotIn('test-secret',json.dumps(result))
     def test_redacts_metadata(self):
         self.assertEqual(catalog.metadata({'api_key':'secret','nested':{'prompt':'text'}}),{'api_key':'[redacted]','nested':{'prompt':'[redacted]'}})
 

@@ -4,6 +4,7 @@ import hashlib
 import live_tps
 import run_warmup
 import question_deadline
+from context_budget import recorded_budget_failure
 import json, os, signal, subprocess, threading, time, uuid, sys, mimetypes, shutil
 from collections import deque
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -149,8 +150,9 @@ def valid_tasks(): return [t['id'] for t in task_catalog()]
 
 def result_rows():
     rows=[]
+    base=RESULTS if RESULTS!=Path(__file__).resolve().parent/'results' else ROOT/'results'
     try:
-        with (RESULTS/'results.jsonl').open() as f:
+        with (base/'results.jsonl').open() as f:
             for line in f:
                 try: rows.append(json.loads(line))
                 except ValueError: continue
@@ -233,7 +235,7 @@ def state():
             'endpoint_hardware':endpoint_hardware.snapshot(ROOT,doc.get('models',[])),
             'benchmark_version':hourglass.BENCHMARK_VERSION,'harness':{'name':'pi','version':'0.85.1','temperature_policy':'native_model_declaration','default_baseline':'stock Pi'},
             'score_policy':{'version':hour_score.VERSION,'window_s':hour_score.WINDOW_S,'metric':'total-points-v1','scoring_policy':scoring_policy.NET},
-            'execution_policy':{'timeouts':True,'question_timeout_s':question_deadline.LIMIT_S,'question_timeout_policy':question_deadline.POLICY,'stop_after_wrong':None,'order':ORDER_POLICY},
+            'execution_policy':{'timeouts':False,'question_timeout_s':question_deadline.LIMIT_S,'question_timeout_policy':question_deadline.DEFAULT_POLICY,'stop_after_wrong':None,'order':ORDER_POLICY},
             'provenance':read_json(ROOT/'provenance.json',{}),'jobs':jobs,
             'sandbox_available':shutil.which('sandbox-exec') is not None}
 
@@ -366,6 +368,14 @@ def clear_job(body):
         (backup/'README.md').write_text('Cleared from visible history. evaluation.json, removed-results.jsonl, log and artifacts preserve this run. results-before.jsonl is the complete pre-clear history snapshot.\n')
         return {'ok':True,'backup':str(backup.relative_to(ROOT)),'removed_attempts':len(removed)}
 
+def refresh_markdown_reports():
+    if not (ROOT/'evaluations').is_dir():return
+    try:
+        rows=result_rows()
+        hourglass.cmd_leaderboard(None,rows=rows,root=ROOT,emit=False)
+        hourglass.cmd_frontier(None,rows=rows,root=ROOT,emit=False)
+    except Exception:pass
+
 def worker():
     while True:
         with condition:
@@ -432,6 +442,8 @@ def worker():
                                    HOURGLASS_ATTEMPT_NUMBER=str(attempt_number),
                                    HOURGLASS_QUESTION_TASK=tid,HOURGLASS_QUESTION_STARTED_AT=str(qstart),
                                    HOURGLASS_QUESTION_STARTED_MONOTONIC=str(qmono))
+                        for key in ('HOURGLASS_QUESTION_TIMEOUT_S','HOURGLASS_QUESTION_DEADLINE_AT','HOURGLASS_QUESTION_DEADLINE_MONOTONIC'):
+                            env.pop(key,None)
                         if qlimit:
                             env.update(HOURGLASS_QUESTION_TIMEOUT_S=str(qlimit),HOURGLASS_QUESTION_STARTED_AT=str(qstart),HOURGLASS_QUESTION_DEADLINE_AT=str(job['question_deadline_at']),HOURGLASS_QUESTION_DEADLINE_MONOTONIC=str(qdeadline))
                         cmd=[sys.executable,'-u',str(ROOT/'hourglass.py'),'run',tid,'--model',job['model'],
@@ -459,7 +471,12 @@ def worker():
                             job.update(state='stopped',rc=rc,error=None)
                             log.write('\n'+('ONE-HOUR DEADLINE REACHED. Score frozen; completed attempts retained.' if job.get('stop_reason')=='hour_limit' else 'STOPPED BY USER. Completed attempts retained; unfinished attempts can be resumed.')+'\n');log.flush();break
                         if rc:
-                            with condition:job.update(state='error',rc=rc,error=f'{tid} could not complete. Open its log for details.')
+                            recorded=run_tracking.raw_attempts(manifest,result_rows())
+                            current=[r for r in recorded if r.get('task')==tid and r.get('run',1) in missing]
+                            budget_failure=bool(current) and all(recorded_budget_failure(r) for r in current)
+                            if budget_failure:
+                                log.write(f'Context-budget rejection on {tid}; stopping the run instead of skipping so the benchmark stays valid.\n');log.flush()
+                            with condition:job.update(state='error',rc=rc,error=(f"{tid} hit a context-budget rejection; the server counted more prompt tokens than the output budget allowed. Run stopped so the benchmark stays valid." if budget_failure else f'{tid} could not complete. Open its log for details.'))
                             break
                         raw=run_tracking.raw_attempts(manifest,result_rows())
                         if (not question_rounds.resolved(raw,tid,attempt_number)) if cycling else run_tracking.missing_repeats(manifest,raw,tid):
@@ -479,7 +496,9 @@ def worker():
                     job['elapsed_s']+=job['ended']-job['active_started']
                     job['active_intervals'][-1]['end']=job['ended']
                 job['active_started']=None
-                running.remove(job);done.append(job);condition.notify_all();evaluation_store.update_evaluation(ROOT,job)
+                evaluation_store.update_evaluation(ROOT,job)
+                refresh_markdown_reports()
+                running.remove(job);done.append(job);condition.notify_all()
             hour_deadline.finish_sound(job)
 
 def persist_recovery(path, manifest):
@@ -565,7 +584,7 @@ def _enqueue_reviewed(body,document):
     # Presentation sorting is never execution order. Derive it from the bank.
     tids=ordered_tasks(list(catalog.values()),list(catalog))
     job={'round_policy':question_rounds.POLICY,'warmup_policy':run_warmup.POLICY,'scoring_policy':scoring_policy.NET,'id':uuid.uuid4().hex,'label':f'{model} · {len(tids)} tests','model':model,'tasks':tids,
-         'repeat':1,'question_timeout_s':question_deadline.LIMIT_S,'question_timeout_policy':question_deadline.POLICY,'stop_after_wrong':None,'state':'pending','created':time.time(),'completed_tasks':0,'total_tasks':len(tids)}
+         'repeat':1,'question_timeout_s':question_deadline.LIMIT_S,'question_timeout_policy':question_deadline.DEFAULT_POLICY,'stop_after_wrong':None,'state':'pending','created':time.time(),'completed_tasks':0,'total_tasks':len(tids)}
     config=next(m for m in document['models'] if m['name']==model)
     inference_profiles.request_settings(config)
     if body.get('task_bundles') is not None:job['reviewed_task_bundles']=body['task_bundles']

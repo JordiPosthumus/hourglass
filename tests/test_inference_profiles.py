@@ -11,6 +11,22 @@ import recommendation_import as importer
 import profile_export
 
 
+class StructuredThinkingExportTests(unittest.TestCase):
+    def test_export_retains_typed_controls_without_private_payload(self):
+        body={'messages':[{'content':'PRIVATE_PROMPT'}],
+              'thinking':{'type':'enabled','clear_thinking':False,'budget_tokens':42,'prompt':'PRIVATE_PROMPT'},
+              'reasoning':{'effort':'high','enabled':True,'max_tokens':99,'secret':'PRIVATE_TOKEN'},
+              'chat_template_kwargs':{'clear_thinking':False,'reasoning_effort':'high','secret':'PRIVATE_TOKEN'}}
+        expected={'thinking':{'type':'enabled','clear_thinking':False,'budget_tokens':42},
+                  'reasoning':{'effort':'high','enabled':True,'max_tokens':99},
+                  'chat_template_kwargs':{'clear_thinking':False,'reasoning_effort':'high'}}
+        self.assertEqual(profile_export.clean_values(body),expected)
+        extension=profile_export.extension_source(body)
+        self.assertNotIn('PRIVATE',extension)
+        self.assertIn('clear_thinking',extension)
+        self.assertEqual(profile_export.clean_values({'thinking':{'type':'arbitrary','clear_thinking':'secret','budget_tokens':float('nan')},'reasoning':{'effort':'private text','max_tokens':-1}}),{})
+
+
 def config(backend='omlx', lane='standard', values=None):
     return {'name': 'fixture', 'model': 'fixture', 'base_url': 'http://example.invalid/v1',
             'context_window': 262144, 'max_tokens': 131072, 'output_budget': 'explicit',
@@ -39,6 +55,10 @@ def qwen_source(lane='thinking'):
 
 
 class ProfileTests(unittest.TestCase):
+    def test_ui_transport_metadata_matches_native_serializer_defaults(self):
+        import stock_pi
+        self.assertEqual(profiles.catalog()['native_compat'],{name:stock_pi.compatibility(name) for name in profiles.BACKENDS})
+
     def test_legacy_is_unchanged_and_needs_no_metadata(self):
         cfg = {'name': 'old', 'model': 'fixture', 'extra': {'temperature': 2, 'custom': False}}
         original = copy.deepcopy(cfg)
@@ -46,8 +66,8 @@ class ProfileTests(unittest.TestCase):
             self.assertIsNone(profiles.request_settings(cfg))
         self.assertEqual(cfg, original)
 
-    def test_all_eight_backends_have_positive_and_rejected_cases(self):
-        self.assertEqual(len(profiles.BACKENDS), 8)
+    def test_all_backends_have_positive_and_rejected_cases(self):
+        self.assertEqual(len(profiles.BACKENDS), 9)
         for backend in profiles.BACKENDS:
             with self.subTest(backend=backend):
                 cfg = config(backend)
@@ -56,6 +76,10 @@ class ProfileTests(unittest.TestCase):
                     cfg['inference_profile'].update(lane='non-thinking')
                     cfg['inference_profile']['values']['enable_thinking']=False
                     expected['thinking']=False
+                elif backend=='mlxvlm':
+                    cfg['inference_profile'].update(lane='thinking')
+                    cfg['inference_profile']['values'].update(enable_thinking=True,reasoning_effort='high')
+                    expected.update(enable_thinking=True,reasoning_effort='high')
                 self.assertEqual(profiles.request_settings(cfg),expected)
                 cfg['inference_profile']['values']['unmapped_control'] = True
                 with self.assertRaisesRegex(ValueError, 'Unmapped'):
@@ -79,7 +103,7 @@ class ProfileTests(unittest.TestCase):
 
     def test_unsupported_crucial_fields_do_not_have_an_override(self):
         source = qwen_source()
-        for backend in ('ollama', 'lmstudio', 'mtplx', 'ds4'):
+        for backend in ('ollama', 'lmstudio', 'mtplx', 'ds4', 'mlxvlm'):
             cfg = config(backend, 'thinking', copy.deepcopy(source['suggested']))
             cfg['inference_profile'].update(source=source, acknowledge_unsupported=True, custom=True)
             with self.subTest(backend=backend), self.assertRaises(ValueError):
@@ -164,6 +188,34 @@ class ProfileTests(unittest.TestCase):
 
 
 class ImportTests(unittest.TestCase):
+    def test_generic_publisher_thinking_declaration_and_default(self):
+        card=b'New model uses the `reasoning_effort` parameter, which accepts three levels: `low`, `high`, and `max`. It defaults to `max` if not passed.\n'
+        for repository in ('zai-org/GLM-5.3-Flash','DifferentPublisher/NewModel'):
+            files={'README.md':card,'generation_config.json':b'{"temperature":1,"top_p":0.95}'}
+            parsed=importer.parse(repository,'thinking',files)
+            self.assertEqual(parsed['thinking'],{'levels':['low','high','max'],'default':'max','source':'README.md'})
+            self.assertEqual(parsed['suggested']['reasoning_effort'],'max')
+            self.assertTrue(parsed['card_supported'])
+            def fetch(url):
+                if '/api/models/' in url:return json.dumps({'sha':'c'*40}).encode()
+                return files[url.split('/')[-1]]
+            result=importer.pull(repository,'main',fetcher=fetch)
+            self.assertEqual(list(result['proposals']),['thinking'],'Never invent non-thinking or duplicate mode proposals')
+            importer.validate_source(result['proposals']['thinking'])
+
+    def test_generic_capabilities_refuse_ambiguous_or_example_prose(self):
+        for card in (b'Example: `reasoning_effort` accepts three levels: `low`, `high`, `max`.',
+                     b'`reasoning_effort` does not support these; accepts three levels: `low`, `high`, `max`.',
+                     b'Use `reasoning_effort`: `low` in this example.',
+                     b'`reasoning_effort` accepts two levels: `high`, `banana`.'):
+            self.assertIsNone(importer.thinking_capabilities({'README.md':card}))
+        cfg={'supported_reasoning_efforts':['none','low','high'],'reasoning_effort':'high'}
+        result=importer.thinking_capabilities({'generation_config.json':json.dumps(cfg).encode()})
+        self.assertEqual(result['levels'],['off','low','high']);self.assertEqual(result['default'],'high')
+        self.assertIsNone(importer.thinking_capabilities({'generation_config.json':b'{"reasoning_effort":"high"}'}),'A default alone is not a level list')
+        conflict=b'`reasoning_effort` accepts two levels: `low`, `high`.\n`reasoning_effort` accepts two levels: `high`, `max`.'
+        self.assertIsNone(importer.thinking_capabilities({'README.md':conflict}))
+
     def test_pull_without_mode_downloads_once_and_preserves_each_proposal(self):
         calls = []
         def fetch(url):

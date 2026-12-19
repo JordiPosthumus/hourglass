@@ -7,11 +7,12 @@ through one identical minimal tool API, so results measure the *model* on
 *your hardware* — speed and accuracy together, i.e. a private frontier.
 
 Commands:
-  hourglass.py cert <task-id>                     certify a task (bug fails / clean passes)
+  hourglass.py init-demo [--include-hello]    install & certify the 3-modality starter demo bank
+  hourglass.py cert <task-id>                 certify a task (bug fails / clean passes)
   hourglass.py generate <task-id> --repo R --test T [--mutation f|find|replace] [flags]
   hourglass.py run <task-id> --model NAME [--config models.json] [--no-sandbox]
-  hourglass.py leaderboard                        per task×model aggregates
-  hourglass.py frontier                           speed-vs-accuracy Pareto frontier on your hardware
+  hourglass.py leaderboard                    per task×model aggregates
+  hourglass.py frontier                       speed-vs-accuracy Pareto frontier on your hardware
 """
 import scoring_policy
 import argparse, base64, datetime as dt, hashlib, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
@@ -64,15 +65,54 @@ def sandbox_profile(workdir: str, sandboxed=True) -> str:
         base=f'(version 1)\n(allow default)\n(deny network-outbound (remote ip "localhost:{controller_port}"))'
         return diagnostics.protected_profile(base, [ROOT,*benchmark_worktrees()], workdir,
             [os.environ.get('HOURGLASS_ATTEMPT_CHECKPOINT'),os.environ.get('HOURGLASS_TELEMETRY_PHASE')])
-    deny = ["Library", ".ssh", ".pi", ".hermes", ".openclaw", ".config", ".aws",
-            ".gnupg", ".zsh_history", ".netrc", ".npmrc", "Documents"]
-    prof = ["(version 1)", "(allow default)", "(deny network*)"]
-    for d in deny:
-        prof.append(f'(deny file-read* (subpath "{REAL_HOME}/{d}"))')
-    prof.append(f'(deny file-write* (subpath "{REAL_HOME}"))')
-    prof.append(f'(allow file-write* (subpath "{workdir}"))')
+    # Tools may read task data and installed runtimes, not arbitrary host files.
+    # Keep process execution available; filesystem access is allowlisted.
+    def quoted(path):
+        return str(path).replace('\\', '\\\\').replace('"', '\\"')
+    prof = ["(version 1)", "(allow default)", "(deny network*)",
+            '(deny file-read* file-write*)', '(allow file-read* (literal "/"))']
+    runtime_roots = ["/System", "/usr", "/bin", "/sbin",
+                     "/Library/Frameworks", "/Library/Developer", "/Library/Apple",
+                     "/opt/homebrew/bin", "/opt/homebrew/sbin", "/opt/homebrew/lib",
+                     "/opt/homebrew/opt", "/opt/homebrew/Cellar", "/opt/homebrew/share",
+                     "/private/var/select", "/var/select"]
+    runtime_roots.extend(str(app) for app in Path("/Applications").glob("Xcode*.app"))
+    private_roots = list(dict.fromkeys([ROOT, *benchmark_worktrees()]))
+    home_resolved = Path(REAL_HOME).resolve()
+    tool_cache = os.environ.get("RUNNER_TOOL_CACHE")
+    if tool_cache and Path(tool_cache).is_dir():
+        runtime_roots.append(str(Path(tool_cache).resolve()))
+    for exe in (sys.executable, shutil.which("node")):
+        if not exe:
+            continue
+        prefix = Path(exe).resolve().parents[1]
+        if prefix != home_resolved and prefix != Path("/") and not any(prefix == r or prefix.is_relative_to(r) for r in private_roots) and not home_resolved.is_relative_to(prefix):
+            runtime_roots.append(str(prefix))
+    runtime_roots = list(dict.fromkeys(runtime_roots))
+    for runtime in runtime_roots:
+        prof.append(f'(allow file-read* (subpath "{quoted(runtime)}"))')
+        for parent in Path(runtime).parents:
+            prof.append(f'(allow file-read-metadata (literal "{quoted(parent)}"))')
+    for link in ('/var', '/etc', '/tmp'):
+        prof.append(f'(allow file-read* (literal "{link}"))')
+    # Standard streams, randomness, and OS configuration needed by CLI runtimes.
+    prof.append('(allow file-read* (subpath "/dev"))')
+    for device in ("/dev/null", "/dev/tty", "/dev/stdout", "/dev/stderr"):
+        prof.append(f'(allow file-write* (literal "{device}"))')
+    for config in ("/private/etc/localtime", "/private/etc/passwd", "/private/etc/group",
+                   "/private/etc/gitconfig", "/opt/homebrew/etc/gitconfig", "/usr/local/etc/gitconfig",
+                   "/opt/homebrew/etc/openssl@3/openssl.cnf",
+                   "/opt/homebrew/etc/openssl@3/cert.pem",
+                   "/opt/homebrew/etc/ca-certificates/cert.pem",
+                   "/private/etc/ssl/cert.pem"):
+        prof.append(f'(allow file-read* (literal "{quoted(config)}"))')
+        resolved_cfg = str(Path(config).resolve())
+        if resolved_cfg != config:
+            prof.append(f'(allow file-read* (literal "{quoted(resolved_cfg)}"))')
+        for parent in Path(config).parents:
+            prof.append(f'(allow file-read-metadata (literal "{quoted(parent)}"))')
+    prof.append(f'(allow file-read* file-write* (subpath "{quoted(Path(workdir).resolve())}"))')
     # enforce isolation: the benchmark repo (answer keys, generators, verifiers) is unreadable from tools
-    private_roots=list(dict.fromkeys([ROOT,*benchmark_worktrees()]))
     for private_root in private_roots:
         escaped=str(private_root).replace('\\','\\\\').replace('"','\\"')
         prof.append(f'(deny file-read* (subpath "{escaped}"))')
@@ -86,8 +126,19 @@ def sandbox_profile(workdir: str, sandboxed=True) -> str:
         [os.environ.get('HOURGLASS_ATTEMPT_CHECKPOINT'),os.environ.get('HOURGLASS_TELEMETRY_PHASE')])
 
 def scrub_env(workdir) -> dict:
-    return {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin",
-            "HOME": str(workdir), "TERM": "dumb", "LANG": "en_US.UTF-8"}
+    safe_prefixes = ("/usr/", "/bin", "/sbin", "/opt/homebrew/", "/Library/")
+    extra_bins = []
+    for exe in (sys.executable, shutil.which("node")):
+        if exe:
+            extra_bins.append(str(Path(exe).parent))
+    for entry in os.environ.get("PATH", "").split(":"):
+        if entry and entry.startswith(safe_prefixes) and entry not in extra_bins:
+            extra_bins.append(entry)
+    for fallback in ("/usr/bin", "/bin", "/usr/sbin", "/sbin", "/usr/local/bin", "/opt/homebrew/bin"):
+        if fallback not in extra_bins:
+            extra_bins.append(fallback)
+    return {"PATH": ":".join(extra_bins),
+            "HOME": str(workdir), "TMPDIR": str(workdir), "TERM": "dumb", "LANG": "en_US.UTF-8"}
 
 def run_bash(cmd, cwd, sandboxed=True):
     prof = sandbox_profile(str(cwd), sandboxed)
@@ -383,7 +434,7 @@ def mcq_display(task):
 MCQ_SYSTEM = """You are answering exactly ONE benchmark question, seriously and to the end.
 - The workspace may contain a chart image; use tools (bash/python) as needed.
 - Finish by calling `answer_question` exactly once: for option items {"option":"###"},
-  for numeric items {"value": <number>}.
+  for numeric items {"value": <number>}, for pair items {"pair":[a,b]} as instructed by the question.
 - Your answer is ONLY that tool-call content: no worked solution.
 - There is no network access; everything needed is in the workspace or the question."""
 
@@ -971,9 +1022,43 @@ def cmd_intake(args):
     print(f"intake: {len(rows)} challenges ingested, {certified} certified")
     print("run e.g.  python3 hourglass.py run chart-001 --model <name> --config models.json")
 
+DEMO_TASK_IDS = ("demo-repo-bugfix", "demo-chart-vision", "demo-rule-system", "hello-world")
+
+def cmd_init_demo(args):
+    starter_root = ROOT / "examples" / "starter-bank"
+    selected = ["demo-repo-bugfix", "demo-chart-vision", "demo-rule-system"]
+    if getattr(args, "include_hello", False):
+        selected.append("hello-world")
+    existing = sorted(p.parent.name for p in TASKS.glob("*/task.json")) if TASKS.is_dir() else []
+    non_demo = [tid for tid in existing if tid not in DEMO_TASK_IDS]
+    if non_demo and not getattr(args, "append", False):
+        raise SystemExit(
+            f"Refusing to mix public demo tasks into an existing private bank ({len(non_demo)} non-demo task(s) in tasks/). "
+            "Back up or move tasks/ first, or pass --append if intentional."
+        )
+    TASKS.mkdir(parents=True, exist_ok=True)
+    installed = []
+    for tid in selected:
+        src = (ROOT / "examples" / "hello-world") if tid == "hello-world" else (starter_root / tid)
+        if not (src / "task.json").is_file():
+            raise SystemExit(f"Starter example missing: {src}")
+        dst = TASKS / tid
+        if dst.exists():
+            print(f"[{tid}] already present in tasks/{tid}; keeping existing copy")
+        else:
+            shutil.copytree(src, dst)
+            installed.append(tid)
+        cert(tid)
+    print(f"Starter demo ready ({len(installed)} installed, {len(selected)} certified in tasks/).")
+    print("Next: configure models.json (or use Model settings in the UI) and run ./start-hourglass.sh")
+
 def main():
     ap = argparse.ArgumentParser(prog="hourglass")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("init-demo", help="install and certify the 3-modality starter demo bank")
+    d.add_argument("--include-hello", action="store_true", help="also install examples/hello-world")
+    d.add_argument("--append", action="store_true", help="allow installing alongside existing non-demo tasks")
+    d.set_defaults(fn=cmd_init_demo)
     p = sub.add_parser("cert"); p.add_argument("task"); p.set_defaults(fn=cert)
     g = sub.add_parser("generate")
     g.add_argument("id"); g.add_argument("--repo", required=True); g.add_argument("--ref", default="HEAD")

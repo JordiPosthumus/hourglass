@@ -1,6 +1,8 @@
 # Native Pi baseline in Hourglass 3.0.0
 
-New configurations use Pi’s native serializer, model declarations and selected thinking level. Pi computes request output space and uses normal compaction/retry/HTTP idle defaults. Existing Qwen configurations retain xhigh. Backend compatibility fields describe API differences; server launchers and model capacities are not changed. The historical explicit mappings below remain applicable to frozen explicit-v1 configurations.
+New configurations use Pi’s native serializer, model declarations and selected thinking level. Pi computes request output space (`output_budget: "pi"`, or `"server"` on certified `vllm` deployments where the backend derives `max_tokens` from its own templated prompt count), uses normal compaction/retry defaults, and disables arbitrary HTTP idle / SDK request timeouts (`httpIdleTimeoutMs: 0`) so slow local prefill and deep reasoning turns never fail prematurely before the benchmark deadline. Existing Qwen configurations retain xhigh. Backend compatibility fields describe API differences; server launchers and model capacities are not changed.
+
+Native LM Studio setup discovers `capabilities.reasoning.allowed_options` from `/api/v1/models`: binary toggle models expose On/Off (`reasoning_effort: medium` / `none` via OpenAI format) and graded models retain their declared levels. Native `llama.cpp` discovery also reads bounded explicit Jinja effort selectors from `/props` when a single matching model alias is served. The historical explicit mappings below remain applicable to frozen `explicit-v1` configurations.
 
 # Server specifics guide
 
@@ -30,8 +32,9 @@ The implementation lives in [inference_profiles.py](../inference_profiles.py), p
 | LM Studio | Unmapped | `repeat_penalty` | Unmapped | Unmapped | Unmapped |
 | llama.cpp | `min_p` | `repeat_penalty` | `template.enable_thinking` | `template.preserve_thinking` | `template.reasoning_effort` |
 | Ollama | Unmapped | Unmapped | Encoded through `reasoning_effort` | Unmapped | Top-level `reasoning_effort`, model-dependent |
+| MLX-VLM | `min_p` | `repetition_penalty` | Top-level `enable_thinking` | Unmapped | Top-level `reasoning_effort` (`none`..`max`) |
 
-Temperature and top-p are mapped for all eight. Top-k is mapped for all except Ollama. Presence and frequency penalties are mapped for all except DS4. Seed is mapped for all eight. These are mappings, not measurements of effective behavior.
+Temperature and top-p are mapped for all nine. Top-k is mapped for all except Ollama. Presence and frequency penalties are mapped for all except DS4. Seed is mapped for all nine. These are mappings, not measurements of effective behavior.
 
 ### MTPLX and Qwen3.8
 

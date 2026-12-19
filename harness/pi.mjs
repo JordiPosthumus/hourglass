@@ -1,3 +1,5 @@
+import './no-request-timeout.mjs';
+import {serverOutputBudgetFetch} from './context-budget.mjs';
 import {completeResponseFetch} from './complete-response.mjs';
 import {applyExplicitSettings, settingsCaptureFetch, dsgRouteFetch} from './inference-settings.mjs';
 import fs from 'node:fs';
@@ -20,7 +22,7 @@ function guard(p,read){
 }
 let session, answer, captureSummary, lastAssistantEnd, turns=0, stopped=false;
 const fileTools=createIsolatedFileTools(cwd,input.sandboxProfile);
-const settingsManager=SettingsManager.inMemory(nativePi?{}:{httpIdleTimeoutMs:0});
+const settingsManager=SettingsManager.inMemory({httpIdleTimeoutMs:0});
 configureHttpDispatcher(settingsManager.getHttpIdleTimeoutMs());
 const loader=new DefaultResourceLoader({cwd,agentDir,settingsManager,noExtensions:true,noSkills:true,noPromptTemplates:true,noThemes:true,noContextFiles:true,
  appendSystemPrompt:[input.instructions], extensionFactories:[pi=>{
@@ -58,6 +60,7 @@ try{
    let transport = globalThis.fetch;
    const route = cfg.inference_profile.route;
    if(route.kind==='dsg') transport = dsgRouteFetch(transport,route.name,value=>emit({route_observation:value}));
+   if(cfg.output_budget==='server') transport = serverOutputBudgetFetch(transport,value=>emit({output_budget_server:value}));
    transport = settingsCaptureFetch(transport,record,{thinkingLevel:()=>session?.thinkingLevel,responseMode:cfg.response_mode??'stream',samplingEra:cfg.sampling_era});
    const recorder = transport;
    captureSummary = () => ({request_count:recorder.requestCount()});
@@ -71,7 +74,7 @@ try{
  emit({thinking_settings:{pi_thinking_level:session.thinkingLevel,source:"Pi session getter",captured_at:new Date().toISOString()}});
  if(nativePi)emit({session_settings:{baseline:'native Pi 0.85.1',thinking_level:session.thinkingLevel,selected_thinking_level:cfg.pi_thinking_level??'Pi default',
    compaction:settingsManager.getCompactionSettings(),retry:settingsManager.getRetrySettings(),
-   http_idle_timeout_ms:settingsManager.getHttpIdleTimeoutMs(),output_budget:'native Pi context calculation'}});
+   http_idle_timeout_ms:settingsManager.getHttpIdleTimeoutMs(),output_budget:cfg.output_budget==='server'?'server-computed (client reservation stripped)':'native Pi context calculation'}});
  session.subscribe(e=>{
    // Pi may remove an overflow error from its active messages before trying
    // compaction. Keep the event so an unsuccessful recovery cannot look like

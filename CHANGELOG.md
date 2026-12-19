@@ -1,13 +1,24 @@
 # Changelog
 
-## Unreleased
+## 4.1.1 — 2026-12-19
 
-- Add an experimental per-prefix ridge prediction to the live score headline, retaining measured earned points and official final scores. No automatic stopping or confidence claim.
+### Engine, Sandbox & Backend Improvements
 
-- Move new-run setup into an on-demand, keyboard-accessible right-side drawer, preserving drafts on close and showing setup inline before the first saved run.
-- Collapse technical setup details and benchmark rules, simplify the fixed-bank summary, and remove redundant score breakdown cards beneath the chart.
+- **Allowlist OS sandbox (`sandbox-exec`):** Upgraded `hourglass.py` workspace confinement from a home-directory denylist to an explicit macOS Seatbelt filesystem allowlist (`(deny file-read* file-write*)` by default, permitting only system/Homebrew/active-runtime roots and the per-attempt workspace while denying `$HOME`, `/tmp`, `tasks/`, `evaluations/`, `results/`, `runtime-diagnostics/`, and linked Git worktrees), backed by `tests/native_workspace_isolation.py`.
+- **9-backend native Pi catalog & server output-budget support:** Added `mlxvlm` (top-level `enable_thinking` + `reasoning_effort`), certified `output_budget: "server"` on `vllm` (`harness/context-budget.mjs`), added `hf-settings-v3` publisher capability import, LM Studio `/api/v1/models` `allowed_options` discovery, `llama.cpp` `/props` Jinja effort discovery, TensorFold Prometheus live throughput telemetry, and structured thinking settings capture.
+- **No arbitrary client HTTP/question timeouts:** Disabled pinned SDK per-request and HTTP idle timeouts (`harness/no-request-timeout.mjs`, `httpIdleTimeoutMs: 0`) and removed per-question/warm-up timer cutoffs on new runs so deep local prefill and reasoning turns are bounded solely by the 3,600-second active Hourglass clock.
+- **Interactive chart focus toolbar:** Added Top-N filtering (`Top 8`, `Top 12`, `Top 20`, `All`), model search, `Final only`, `Compact view`, hover tooltips, and click-to-pin series highlighting across the Points-over-Time, Score Ranking, and Accuracy/Efficiency Quadrant tabs.
+- **3-modality starter demo bank (`hourglass.py init-demo`):** Added `examples/starter-bank/` (`demo-repo-bugfix`, `demo-chart-vision` with a pure-stdlib deterministic PNG generator, and `demo-rule-system` with dual-solver verification) plus `python3 hourglass.py init-demo` with private-bank collision protection.
+- **Bug fixes:**
+  - Regenerate `leaderboard.md` and `frontier.md` in `web.py`'s worker finalizer after persisting final run timing so runs stopped at the 3,600-second deadline immediately transition from `in_progress` to `final`.
+  - Fixed missing `ui/question-flags.js` (`QUESTION_REVIEW_FLAGS` `ReferenceError`) in the public Questions tab.
+  - Updated `tests/pi_original_prompt_integration.py` for workspace scratch-path prompt instructions.
 
 ## 4.1.0 — 2026-09-12
+
+- Added experimental per-prefix ridge live score forecasting alongside measured earned points and official final scores.
+- Moved new-run setup into an on-demand, keyboard-accessible right-side drawer preserving drafts on close.
+- Collapsed technical setup details and removed redundant score breakdown cards beneath the chart.
 
 ### A focused workspace
 

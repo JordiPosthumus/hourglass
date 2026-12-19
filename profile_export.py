@@ -7,7 +7,7 @@ PI_VERSION = '0.85.1'
 WIRE_KEYS = {'temperature', 'top_p', 'top_k', 'min_p', 'presence_penalty',
              'frequency_penalty', 'repetition_penalty', 'repeat_penalty', 'seed',
              'reasoning_effort', 'thinking', 'enable_thinking', 'max_tokens', 'max_completion_tokens'}
-TEMPLATE_KEYS = {'enable_thinking', 'preserve_thinking', 'reasoning_effort'}
+TEMPLATE_KEYS = {'enable_thinking', 'preserve_thinking', 'clear_thinking', 'reasoning_effort'}
 
 
 def clean_values(values):
@@ -17,13 +17,26 @@ def clean_values(values):
     result = {}
     for key in WIRE_KEYS:
         value = values.get(key)
-        if type(value) in (int, float, bool) or type(value) is str and value in ('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'):
+        if type(value) in (int, float, bool) or type(value) is str and value in ('none', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'):
             result[key] = value
     nested = values.get('chat_template_kwargs')
     if isinstance(nested, dict):
         subset = {k: v for k, v in nested.items() if k in TEMPLATE_KEYS and (type(v) is bool or type(v) is str and v in ('none', 'low', 'medium', 'high', 'xhigh', 'max'))}
         if subset:
             result['chat_template_kwargs'] = subset
+    for key, fields in {'thinking': {'type':'mode', 'clear_thinking':'bool', 'budget_tokens':'number'},
+                        'reasoning': {'effort':'effort', 'enabled':'bool', 'max_tokens':'number'}}.items():
+        obj = values.get(key)
+        if not isinstance(obj, dict): continue
+        selected = {}
+        for name, kind in fields.items():
+            value = obj.get(name)
+            valid = (value in ('enabled','disabled') if kind == 'mode' else
+                     type(value) is bool if kind == 'bool' else
+                     type(value) in (int,float) and __import__('math').isfinite(value) and value >= 0 if kind == 'number' else
+                     isinstance(value,str) and value in ('none','off','minimal','low','medium','high','xhigh','max'))
+            if valid: selected[name] = value
+        if selected: result[key] = selected
     # Reject nonfinite values rather than emitting invalid code.
     json.dumps(result, allow_nan=False)
     return result

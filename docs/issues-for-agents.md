@@ -86,3 +86,51 @@ Keep receipts local. State exactly which checks passed and which remain open.
 A successful startup, short answer, parser test or partial benchmark run alone
 is insufficient. Preserve failed attempts and their errors; do not relabel a
 run spanning server changes as a uniform configuration.
+
+---
+
+## Never blindfold multimodal models in `models.json` (`pi_model.input`)
+
+When adding or cloning an entry in `models.json`, **always verify `pi_model.input`**.
+Cloning a text-only profile (for example, an older entry that declared
+`"input": ["text"]`) onto a multimodal model such as DeepSeek V4.1 Flash silently
+blindfolds the model in Pi: Hourglass omits every chart/image attachment with
+`"The image is omitted and the model does not support images"`.
+
+When blindfolded, a capable coding model will not fail fast — instead, it falls
+back to writing 15–25 `bash` turns of Python `PIL`/`numpy`/`tesseract` OCR scripts
+to reverse-engineer pixels from disk, burning **20+ minutes of the 1-hour Hourglass
+scoring window** on chart questions that take ~5–15 seconds with native vision.
+
+### Required pre-run check when adding a model to `models.json`
+
+1. **Declare `"image"` explicitly for vision-capable endpoints:**
+   Set `"pi_model": { "input": ["text", "image"], ... }`. Never blindly inherit
+   `"input": ["text"]` from a template entry without checking the live server.
+2. **Probe live multimodal support before running Hourglass:**
+   Send a tiny synthetic PNG (`image_url` data URI) to the endpoint's
+   `/v1/chat/completions` and verify it answers accurately with non-zero image
+   tokens (e.g., `prompt_tokens_details.multimodal_tokens.image > 0`).
+3. **Check `samplingParams` parity against the comparison baseline:**
+   Verify `temperature` and `top_p` (e.g., `top_p: 0.95` vs `1.0`) match the
+   baseline profile you intend to compare against so sampling drift is not
+   mistaken for a model regression.
+
+---
+
+## Model & backend usability traps (`pi-native-v1`)
+
+- **vLLM `store: false` rejection (`compat.supportsStore: false`):**
+  Stock Pi sends `store: false` on generic OpenAI providers, which vLLM rejects with HTTP `400` before generation starts. Selecting `"backend": "vllm"` in `inference_profile` automatically sets `compat.supportsStore: false` in `stock_pi.py`.
+- **vLLM client output-reservation rejections (`output_budget: "server"`):**
+  If an unpatched vLLM server rejects requests where Pi's client-estimated `max_tokens` plus the server's exact templated prompt count exceeds `max_model_len`, set `"output_budget": "server"` on `"backend": "vllm"`. Hourglass strips the client `max_tokens` reservation at the fetch boundary (`harness/context-budget.mjs`) so vLLM fills the exact remaining context window automatically. If a server still returns a pre-generation context-budget `BadRequestError`, Hourglass stops the run cleanly rather than silently skipping the question.
+- **DeepSeek-V4.1 (`vllm` / `spark-ds41f` vs `ds4`):**
+  - Always declare `"input": ["text", "image"]` inside `pi_model` when serving multimodal DeepSeek-V4.1-Flash checkpoints so chart questions use native vision rather than slow bash OCR scripts.
+  - On `vllm` (`thinkingFormat: "chat-template"`), Pi passes `chat_template_kwargs.enable_thinking` and `chat_template_kwargs.reasoning_effort` (`"high"` corresponds to native High / effort `75`).
+  - On `ds4` (`thinkingFormat: "deepseek"`), only `off` (`none`), `high`, and `max` have distinct effort semantics, and `max` requires at least `393,216` (`384 KiB`) serving context tokens.
+- **Qwen3.8 (`vllm` / `omlx` / `llamacpp` / `mtplx` / `mlxvlm`):**
+  - Declare `thinkingLevelMap` explicitly when using `xhigh` (`{"minimal": null, "low": "low", "medium": "medium", "high": null, "xhigh": "xhigh", "max": null}`).
+  - Multi-turn tool traces benefit from `compat.chatTemplateKwargs.preserve_thinking: true` on template backends (`vllm`, `sglang`, `omlx`, `llamacpp`).
+  - On `mlxvlm` and `mtplx`, thinking controls are top-level `enable_thinking` + `reasoning_effort` (`thinkingFormat: "qwen"`), **not** `chat_template_kwargs`.
+- **GLM-5.3-Flash (`llamacpp` / `ds4` / `vllm`):**
+  - Publisher card (`zai-org/GLM-5.3-Flash`) declares `low`, `high`, and `max` (default `max`, `temperature: 1.0`, `top_p: 0.95`). When served behind `ds4` at `262,144` context, `max` remains gated by `ds4`'s `393,216`-token context floor; select `high` explicitly rather than faking `context_window`.

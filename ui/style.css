@@ -52,6 +52,44 @@
 #liveScoreChart{overflow-x:auto}#liveScoreChart svg{display:block;width:100%;min-width:800px;height:auto}
 [hidden]{display:none!important}
 
+/* Hourglass Chart Focus toolbar, compact horizontal ranking & tooltips */
+.hg-focus-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 14px;padding:10px 12px;background:#f2f6f3;border:1px solid #dce5de;border-radius:10px;font-size:13px}
+.hg-seg-group{display:inline-flex;border:1px solid #cad6ce;border-radius:8px;overflow:hidden;background:#fff}
+.hg-seg-group button{border:0;background:transparent;padding:6px 11px;font:600 12px/1.2 system-ui;color:#33463d;cursor:pointer}
+.hg-seg-group button+button{border-left:1px solid #dce5de}
+.hg-seg-group button[aria-pressed="true"]{background:#177b61;color:#fff}
+.hg-search-wrap input{padding:6px 10px;border:1px solid #cad6ce;border-radius:8px;font-size:12.5px;width:230px;background:#fff;color:#1d2e26}
+.hg-check{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:#33463d;cursor:pointer;user-select:none}
+.hg-focus-status{margin-left:auto;font-size:12px;color:#5a6e63}
+#liveScoreChart svg.hg-has-pinned .series:not(.hg-pinned){opacity:.12!important}
+#liveScoreChart svg.hg-has-pinned .series.hg-pinned{opacity:1!important}
+#liveScoreChart svg.hg-has-pinned .series.hg-pinned .score-line{stroke-width:5}
+.hg-chart-tooltip{position:fixed;z-index:9999;pointer-events:none;background:#101722;color:#f1f6fb;padding:8px 11px;border-radius:8px;font:12px/1.45 system-ui;box-shadow:0 8px 24px rgba(0,0,0,.28);max-width:360px}
+.hg-chart-tooltip strong{display:block;font-size:12.5px;margin-bottom:2px;color:#74e5c4}
+.hg-chart-tooltip .hg-tip-sub{font-size:11px;color:#9eb0c4;margin-top:2px}
+.hg-rank-board{background:#101722;color:#eaf0fa;border-radius:12px;padding:18px 20px}
+.hg-rank-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;gap:12px}
+.hg-rank-head strong{font-size:18px;display:block}
+.hg-rank-head span{font-size:12px;color:#9eb0c4}
+.hg-rank-count{font-size:12px;color:#74e5c4;font-weight:600}
+.hg-rank-list{display:flex;flex-direction:column;gap:7px}
+.hg-rank-row{display:grid;grid-template-columns:38px minmax(180px,340px) 1fr 56px 76px;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.03)}
+.hg-rank-row:hover{background:rgba(255,255,255,.07)}
+.hg-rank-row.is-live{background:rgba(116,229,196,.12);outline:1px solid rgba(116,229,196,.45)}
+.hg-rank-num{font:700 12px/1 ui-monospace,monospace;color:#8ea1b7;text-align:right}
+.hg-rank-name{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hg-rank-track{height:14px;background:#1c2738;border-radius:7px;overflow:hidden}
+.hg-rank-fill{display:block;height:100%;border-radius:7px;background:#59c9a8}
+.hg-rank-fill.live{background:#34d399}
+.hg-rank-fill.partial{background:#64748b}
+.hg-rank-score{font:700 13px/1 ui-monospace,monospace;text-align:right;color:#fff}
+.hg-rank-badge{font-size:10.5px;text-align:center;padding:3px 6px;border-radius:999px;text-transform:lowercase}
+.hg-rank-badge.final{background:rgba(89,201,168,.16);color:#74e5c4}
+.hg-rank-badge.live{background:rgba(52,211,153,.24);color:#6ee7b7;font-weight:700}
+.hg-rank-badge.partial{background:rgba(148,163,184,.16);color:#94a3b8}
+.hg-rank-empty{padding:24px;text-align:center;color:#9eb0c4;font-size:13px}
+@media(max-width:760px){.hg-rank-row{grid-template-columns:30px 1fr 50px;gap:6px}.hg-rank-track,.hg-rank-badge{display:none}}
+
 .resultgrid:has(#resultComparison){display:block}
 .runs-builder{display:block}.runs-builder .runaside{max-width:740px;margin:24px auto}.library-metrics-controls{display:flex;align-items:end;flex-wrap:wrap;gap:16px;padding:12px 22px}.library-metrics-controls label{display:grid;gap:6px;font-size:13px;color:var(--muted)}.library-metrics-controls select{max-width:380px}.library-method{padding:0 22px 16px}.library .tasktable{min-width:1100px}.library .tasktable td{vertical-align:top}.library .questiontitle{text-align:left;white-space:normal}.library .tasktable td:nth-child(n+3){white-space:nowrap}.library .tasktable .questionmeta{font-size:12px}.library{margin-bottom:24px}
 .benchgrid.runs-builder{display:block}#questionLibrary .tasktable th,#questionLibrary .tasktable td{display:table-cell}#questionLibrary .iconbutton{width:auto;font-size:13px;padding:8px}#questionLibrary .questiontitle{font-size:15px;line-height:1.4}#questionLibrary .library-metrics-controls select{width:100%}

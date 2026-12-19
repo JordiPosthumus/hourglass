@@ -23,7 +23,12 @@ with tempfile.TemporaryDirectory() as d:
   print(json.dumps({'metrics':metrics,'answer':answer,'requests':len(requests)}))
   assert answer=={'option':'001'}
   first_request=requests[0]
-  assert 'Work on exactly this benchmark question. Use the workspace tools as needed. Network access is unavailable. Finish by calling answer_question.' in str(first_request['messages'])
+  assert ('Work on exactly this benchmark question. Use the workspace tools as needed. '
+   'Create scratch scripts and temporary files inside the current workspace: use relative paths '
+   '(for example, work/sim.py after mkdir -p work) or "$TMPDIR/sim.py". '
+   'TMPDIR points to the workspace. Do not use absolute /tmp or /private/tmp paths; '
+   'those are outside the workspace and may be blocked. '
+   'Network access is unavailable. Finish by calling answer_question.') in str(first_request['messages'])
   assert 'loses 1 point' not in str(requests[0]['messages'])
   assert 'Scoring:' not in str(requests[0]['messages'])
   assert all('abstain' not in str(t) for t in requests[0]['tools'])

@@ -102,7 +102,7 @@ def collect(root,job,condition):
         import lmstudio_telemetry
         lmstudio_telemetry.collect(root,job,source,condition)
         return
-    if source.get('type') in ('mtplx','omlx','vllm','sglang','llamacpp','ollama','dsg'):
+    if source.get('type') in ('mtplx','omlx','vllm','sglang','llamacpp','ollama','dsg','tensorfold'):
         import endpoint_telemetry
         endpoint_telemetry.collect(root,job,source,condition)
         return
@@ -156,7 +156,7 @@ if __name__=='__main__':
     if source.get('type')=='lmstudio':
         import lmstudio_telemetry
         lmstudio_telemetry.collect(args.root,job,source,follow_manifest=True)
-    elif source.get('type') in ('mtplx','omlx','vllm','sglang','llamacpp','ollama','dsg'):
+    elif source.get('type') in ('mtplx','omlx','vllm','sglang','llamacpp','ollama','dsg','tensorfold'):
         import endpoint_telemetry
         endpoint_telemetry.collect(args.root,job,source,follow_manifest=True)
     else:

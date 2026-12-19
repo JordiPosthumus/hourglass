@@ -46,7 +46,7 @@ console.log('Server keys: persistent recall, endpoint isolation, saved-model fal
  const elements={},$=id=>elements[id]??={value:'',textContent:'',innerHTML:'',open:true,classList:{add(){},remove(){}},addEventListener(){},querySelectorAll(){return []},close(){this.open=false}};
  const state={model_library_available:true,models_revision:'fixture',model_configs:[]};
  let answer,finish,request,html;
- const ctx={URL,structuredClone,window:{localStorage:storage},InferenceProfileEditor:class{static markup(){return ''}mount(){}apply(x){return x}}};
+ const ctx={URL,structuredClone,window:{localStorage:storage},InferenceProfileEditor:class{static markup(){return ''}mount(){}refreshNativeDraft(){}selectModel(){}apply(x){return x}}};
  vm.createContext(ctx);vm.runInContext(fs.readFileSync('ui/model-picker.js','utf8')+'\nglobalThis.Picker=ModelPicker',ctx);
  const picker=new ctx.Picker({getState:()=>state,$,esc:String,dialog:(title,body)=>{html=body;$('dialog').open=true},refresh:async()=>{},toast:()=>{},canOpen:()=>true,
  api:async(path,body)=>{request={path,body};return answer==='pending'?await new Promise(resolve=>{finish=resolve}):structuredClone(answer)}});
@@ -68,4 +68,74 @@ console.log('Server keys: persistent recall, endpoint isolation, saved-model fal
  assert.equal(keys.recall('http://third.invalid:8000/v1'),null);assert.equal(keys.recall('http://other.invalid:8000/v1').key,'accepted-fixture');
  assert.equal($('mf-base_url').value,'http://third.invalid:8000/v1');assert.match($('modelDiscoveryStatus').textContent,/details changed/);
  console.log('Model form: successful keys survive reopening; rejected and stale responses cannot save or send keys to another endpoint.');
+})().catch(error=>{console.error(error);process.exitCode=1});
+
+// Fresh discovery must populate thinking without copying a saved Pi declaration.
+(async()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),Editor=require('../ui/inference-profile.js');
+ const catalog=JSON.parse(require('node:child_process').execFileSync('python3',['-c','import json,inference_profiles;print(json.dumps(inference_profiles.catalog()))'],{encoding:'utf8'}));
+ const elements={},$=id=>{
+  if(!elements[id]) {
+   let value='';
+   elements[id]={get value(){return value},set value(v){value=String(v)},innerHTML:'',textContent:'',open:true,
+    classList:{add(){},remove(){}},addEventListener(){},close(){this.open=false},click(){return this.onclick?.()},
+    querySelectorAll(selector){
+     if(selector!=='[data-library-key]') return [];
+     return this.buttons=[...this.innerHTML.matchAll(/data-library-key="([^"]+)"/g)].map(m=>({dataset:{libraryKey:m[1]}}));
+    }};
+  }
+  return elements[id];
+ };
+ const state={model_library_available:true,models_revision:'fixture',model_configs:[]};
+ const mid='Qwen3.8-Flash-Next-MLX-8bit-MTP';let actions,saved,adds=0;
+ const context={URL,structuredClone,window:{localStorage:{getItem(){return null},setItem(){}}},InferenceProfileEditor:Editor};
+ vm.createContext(context);vm.runInContext(fs.readFileSync('ui/model-picker.js','utf8')+'\nglobalThis.Picker=ModelPicker',context);
+ const picker=new context.Picker({getState:()=>state,$,esc:String,canOpen:()=>true,toast(){},refresh:async()=>{},
+  dialog:(title,body,buttons)=>{actions=buttons;$('dialog').open=true;$('modelExtraFields').value=body.match(/<textarea id="modelExtraFields"[^>]*>([\s\S]*?)<\/textarea>/)[1]},api:async(path,body)=>{
+   if(path==='/api/inference-profiles')return structuredClone(catalog);
+   if(path==='/api/model-library/server')return {base_url:'http://fixture.invalid/v1',reachable:true,kind:'Fixture',models:[{model_id:mid,title:mid,context_length:262144,metadata:{id:mid,max_model_len:262144}}]};
+   if(path==='/api/model-library/lmstudio')return {base_url:'http://127.0.0.1:1234/v1',server_running:true,capabilities_status:200,models:[{model_id:'google/gemma-4-26b-a4b-qat',title:'Gemma fixture',max_context_length:262144,metadata:{capabilities:{reasoning:{allowed_options:['off','on'],default:'on'}}}}]};
+   if(path==='/api/models/add'){saved=structuredClone(body.entry);adds++;return {backup:'fixture-backup'}};
+   throw Error('Unexpected API path '+path);
+  }});
+ picker.open('server');await new Promise(setImmediate);
+ $('mf-base_url').value='http://fixture.invalid/v1';$('mf-base_url').oninput();
+ await $('inspectModelEndpoint').onclick();
+ $('modelLibraryRows').buttons[0].onclick();
+ assert.equal($('mf-model').value,mid);
+ assert.equal($('mf-context_window').value,'262144');assert.equal($('mf-max_tokens').value,'262144');
+ assert.equal($('ip-thinking').value,'xhigh');
+ assert.match($('ip-thinking').innerHTML,/value="low"/);assert.match($('ip-thinking').innerHTML,/value="medium"/);
+ assert(!/Pi default|value="high"|value="max"/.test($('ip-thinking').innerHTML));
+ $('ip-backend').value='omlx';$('ip-backend').onchange();$('ip-version').value='fixture';$('ip-version').oninput();
+ $('ip-thinking').value='medium';$('ip-thinking').onchange();
+ const preview=JSON.parse($('modelEntryPreview').textContent);
+ assert.equal(preview.pi_thinking_level,'medium');assert.equal(preview.output_budget,'pi');
+ await actions.find(a=>a.label==='Add model').click({});
+ assert.equal(adds,1);assert.equal(saved.pi_thinking_level,'medium');
+ assert.deepEqual(saved.pi_model.thinkingLevelMap,{off:'off',minimal:null,low:'low',medium:'medium',high:null,xhigh:'xhigh',max:null});
+ assert.equal(saved.thinking_support.model,mid);assert.equal(saved.inference_profile.backend,'omlx');
+ picker.open('server',saved);await new Promise(setImmediate);
+ assert.equal($('ip-thinking').value,'medium');
+ assert.equal(JSON.parse($('modelEntryPreview').textContent).pi_thinking_level,'medium');
+ assert.equal(adds,1,'Reopen does not save or send inference');
+ console.log('Fresh model picker: inspect, select, model-specific thinking, Add-model payload and reopen passed.');
+ picker.open('lmstudio');await new Promise(setImmediate);
+ assert.equal($('ip-backend').value,'lmstudio','The LM Studio library selects its own backend');
+ $('modelLibraryRows').buttons[0].onclick();
+ assert.equal($('ip-thinking').value,'medium');assert.match($('ip-thinking').innerHTML,/On \(thinking\)/);
+ assert.equal($('mf-context_window').value,'','An unloaded model does not establish serving context');
+ $('mf-context_window').value='262144';$('mf-context_window').oninput();
+ $('ip-version').value='fixture';$('ip-version').oninput();
+ for(const level of ['medium','off']) {
+  $('ip-thinking').value=level;$('ip-thinking').onchange();
+  const gemma=JSON.parse($('modelEntryPreview').textContent);
+  assert.equal(gemma.pi_thinking_level,level);assert.equal(gemma.pi_model.compat.supportsReasoningEffort,true);
+  assert.equal(gemma.pi_model.thinkingLevelMap.off,'none');assert.equal(gemma.pi_model.thinkingLevelMap.medium,'medium');
+ }
+ await actions.find(a=>a.label==='Add model').click({});
+ assert.equal(adds,2);assert.equal(saved.pi_thinking_level,'off');
+ picker.open('server',saved);await new Promise(setImmediate);
+ assert.equal($('ip-thinking').value,'off');assert.match($('ip-thinking').innerHTML,/On \(thinking\)/);
+ console.log('LM Studio picker: binary metadata, backend selection, explicit request mapping, save and reopen passed.');
 })().catch(error=>{console.error(error);process.exitCode=1});

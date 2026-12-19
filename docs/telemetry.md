@@ -18,6 +18,8 @@ Hourglass reads existing logs or metrics without sending extra inference request
 
 Counter throughput includes scheduling gaps and may arrive in batches. It is not interchangeable with pure decode speed. A first cumulative counter reading cannot establish a rate. Missing fields, stale data, inaccessible metrics and unknown model attribution remain unknown. Request counts describe the observed source, not all GPU applications, and overlap alone does not prove a slowdown.
 
+The llama.cpp slot reader accepts both an object and a one-item array for `next_token`, including the array shape returned by the GLM-5.3-Flash build. Missing, malformed or multi-item progress remains unknown; active-slot counts still work. Rates never bridge task changes or stale intervals.
+
 The MTPLX adapter was validated against an active MTPLX endpoint. Other adapters have format, freshness and attribution tests; deployments and server versions still need an actual connection check. No adapter turns on disabled server metrics or changes authentication policies automatically.
 
 ## Configure a source

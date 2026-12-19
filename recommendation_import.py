@@ -14,12 +14,50 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = 'hf-settings-v2'
+VERSION = 'hf-settings-v3'
 MAX_BYTES = 1_000_000
 REPOSITORY = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,95}/[A-Za-z0-9][A-Za-z0-9_.-]{0,159}')
 REVISION = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}')
 SHA = re.compile(r'[a-f0-9]{40}')
 FILES = ('generation_config.json', 'README.md')
+THINKING_LEVELS = ('off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max')
+
+
+def thinking_capabilities(files):
+    """Read explicit capability declarations, independent of the model's name.
+
+    A sampling default or an example request is not a supported-level list.
+    Conflicting or unfamiliar declarations remain unknown for manual review.
+    """
+    found = []
+    config = _json(files['generation_config.json']) if files.get('generation_config.json') else {}
+    def add(levels, default, filename):
+        if not isinstance(levels, list) or not levels or any(not isinstance(v, str) for v in levels):
+            return
+        levels = ['off' if v == 'none' else v for v in levels]
+        if len(set(levels)) != len(levels) or any(v not in THINKING_LEVELS for v in levels):
+            return
+        default = 'off' if default == 'none' else default
+        result = {'levels': [v for v in THINKING_LEVELS if v in levels], 'source': filename}
+        if default in levels: result['default'] = default
+        found.append(result)
+    reasoning = (config.get('capabilities') or {}).get('reasoning') if isinstance(config.get('capabilities'), dict) else None
+    if isinstance(reasoning, dict): add(reasoning.get('levels'), reasoning.get('default'), 'generation_config.json')
+    for key in ('supported_thinking_levels', 'supported_reasoning_efforts'):
+        if key in config: add(config[key], config.get('reasoning_effort'), 'generation_config.json')
+    card = (files.get('README.md') or b'').decode('utf-8')
+    # Match a declaration sentence, never arbitrary examples or parameter values.
+    for line in card.splitlines():
+        match = re.search(r'`reasoning_effort`[^.\n]{0,100}\baccepts\s+(?:[a-z]+\s+)?levels\s*:\s*([^\.\n]+)', line, re.I)
+        if not match or re.search(r'\b(?:not|never|example)\b', line[:match.end()], re.I): continue
+        values = re.findall(r'`([^`]+)`', match.group(1))
+        # Everything in the list must be a quoted level, punctuation or "and".
+        rest = re.sub(r'`[^`]+`|\band\b|[\s,;]', '', match.group(1), flags=re.I)
+        if rest: continue
+        default = re.search(r'\bdefaults? to `([^`]+)`', line[match.end():], re.I)
+        add(values, default.group(1) if default else None, 'README.md')
+    signatures = {(tuple(v['levels']), v.get('default')) for v in found}
+    return found[-1] if len(signatures) == 1 else None
 
 
 def repository_name(value):
@@ -123,6 +161,7 @@ def parse(repository, lane, files):
         except UnicodeError:
             raise ValueError('Publisher model card is not UTF-8 text.') from None
     kind = profiles.family(repository)
+    thinking = thinking_capabilities(files)
     card_supported = False
     if kind == 'qwen38':
         if lane not in ('thinking', 'non-thinking'):
@@ -160,6 +199,15 @@ def parse(repository, lane, files):
                 card_supported = True
         # The mode is an explicit owner choice. Do not claim a publisher default.
         notes.append('Select thinking mode and effort explicitly. Think Max needs at least 384K context.')
+    elif thinking:
+        card_supported = thinking['source'] == 'README.md'
+        if lane == 'non-thinking' and 'off' in thinking['levels']:
+            add('enable_thinking', False, thinking['source'], 'Publisher explicitly lists a non-thinking mode.')
+        elif lane in ('thinking', 'think-max'):
+            effort = 'max' if lane == 'think-max' else thinking.get('default')
+            if effort and effort != 'off' and effort in thinking['levels']:
+                add('reasoning_effort', effort, thinking['source'], 'Publisher default or explicitly selected effort: ' + effort + '.')
+        notes.append('Publisher thinking levels: ' + ', '.join(thinking['levels']) + '. The deployed backend may implement a different subset or mapping.')
     if not card_supported:
         notes.append('This model-card format is not supported automatically. Review the publisher card and enter any missing or ambiguous controls manually.')
     # A recognized mode-specific model card overrides generic generation defaults.
@@ -169,6 +217,7 @@ def parse(repository, lane, files):
     conflicts = {key: options for key, options in selected.items() if len({json.dumps(o['value'], sort_keys=True) for o in options}) > 1}
     values = {key: options[0]['value'] for key, options in selected.items() if key not in conflicts}
     return {'candidates': candidates, 'suggested': values, 'conflicts': conflicts,
+            **({'thinking': thinking} if thinking else {}),
             'evidence': evidence, 'notes': notes, 'card_supported': card_supported}
 
 
@@ -199,9 +248,11 @@ def pull(repository, revision, lane=None, fetcher=fetch):
               'retrieved_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
               'files': [{'name': name, 'sha256': hashlib.sha256(raw).hexdigest()} for name, raw in files.items() if raw is not None]}
     kind = profiles.family(repository)
+    thinking = thinking_capabilities(files)
     lanes = ([lane] if lane else ['thinking', 'non-thinking'] if kind == 'qwen38'
              else ['thinking', 'non-thinking', 'think-max'] if kind == 'deepseek4'
-             else list(profiles.catalog()['lanes']))
+             else (['thinking'] if any(v != 'off' for v in thinking['levels']) else []) + (['non-thinking'] if 'off' in thinking['levels'] else []) if thinking
+             else ['standard'])
     proposals = {}
     for mode in lanes:
         proposal = {**source, 'lane': mode, **parse(repository, mode, files)}
@@ -214,7 +265,7 @@ def pull(repository, revision, lane=None, fetcher=fetch):
 
 def validate_source(source):
     import inference_profiles as profiles
-    if not isinstance(source, dict) or source.get('importer_version') not in ('hf-settings-v1', VERSION):
+    if not isinstance(source, dict) or source.get('importer_version') not in ('hf-settings-v1', 'hf-settings-v2', VERSION):
         raise ValueError('Unsupported recommendation source version; use an explicit Pull/Refresh.')
     if repository_name(source.get('repository')) != source['repository']:
         raise ValueError('Source repository must use publisher/model notation.')
@@ -237,5 +288,14 @@ def validate_source(source):
             if not isinstance(option, dict) or option.get('source') not in FILES:
                 raise ValueError('Invalid recommendation attribution.')
             profiles._check_values({key: option.get('value')})
+    if 'thinking' in source:
+        thinking = source['thinking']
+        if (not isinstance(thinking, dict) or set(thinking) - {'levels','default','source'}
+                or thinking.get('source') not in FILES
+                or not isinstance(thinking.get('levels'), list) or not thinking['levels']
+                or any(v not in THINKING_LEVELS for v in thinking['levels'])
+                or len(set(thinking['levels'])) != len(thinking['levels'])
+                or 'default' in thinking and thinking['default'] not in thinking['levels']):
+            raise ValueError('Invalid publisher thinking capability declaration.')
     if len(json.dumps(source)) > 24000:
         raise ValueError('Saved recommendation evidence is too large.')

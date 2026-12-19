@@ -9,7 +9,7 @@ import question_deadline
 
 POLICY = 'unscored-generation-v1'
 OUTPUT_TOKENS = 128
-TIMEOUT_S = 300
+TIMEOUT_S = None  # Stop remains available; slow model startup has no deadline.
 
 
 def run(config, job, condition):

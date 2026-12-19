@@ -2,9 +2,9 @@
 // This adapter never awaits recording or changes the request passed to fetch.
 const scalarKeys = ['temperature','top_p','top_k','min_p','repetition_penalty','repeat_penalty',
   'frequency_penalty','presence_penalty','seed','reasoning_effort','thinking','enable_thinking','max_tokens','max_completion_tokens'];
-const templateKeys = ['enable_thinking','preserve_thinking','reasoning_effort'];
+const templateKeys = ['enable_thinking','preserve_thinking','clear_thinking','reasoning_effort'];
 const scalar = v => typeof v === 'boolean' || typeof v === 'number' && Number.isFinite(v)
-  || typeof v === 'string' && ['none','minimal','low','medium','high','xhigh','max'].includes(v);
+  || typeof v === 'string' && ['none','off','minimal','low','medium','high','xhigh','max'].includes(v);
 export function selectedSettings(body) {
   const values = {};
   for (const key of scalarKeys) if (scalar(body[key])) values[key] = body[key];
@@ -12,7 +12,21 @@ export function selectedSettings(body) {
     const selected = Object.fromEntries(templateKeys.filter(k => scalar(body.chat_template_kwargs[k])).map(k => [k,body.chat_template_kwargs[k]]));
     if (Object.keys(selected).length) values.chat_template_kwargs = selected;
   }
-  return {values, omitted: [...scalarKeys,'chat_template_kwargs'].filter(k => !(k in values))};
+  // Preserve typed control objects without capturing arbitrary nested content.
+  for (const [key, fields] of Object.entries({thinking:{type:'mode',clear_thinking:'boolean',budget_tokens:'number'},reasoning:{effort:'effort',enabled:'boolean',max_tokens:'number'}})) {
+    const obj=body[key];
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) continue;
+    const selected={};
+    for (const [name,kind] of Object.entries(fields)) {
+      const value=obj[name];
+      if (kind==='mode' ? ['enabled','disabled'].includes(value)
+          : kind==='boolean' ? typeof value==='boolean'
+          : kind==='number' ? typeof value==='number' && Number.isFinite(value) && value>=0
+          : typeof value==='string' && scalar(value)) selected[name]=value;
+    }
+    if (Object.keys(selected).length) values[key]=selected;
+  }
+  return {values, omitted: [...scalarKeys,'reasoning','chat_template_kwargs'].filter(k => !(k in values))};
 }
 
 export function settingsCaptureFetch(fetchImpl, record, context = {}) {

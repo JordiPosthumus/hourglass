@@ -1,0 +1,48 @@
+{
+  "id": "demo-chart-vision",
+  "kind": "mcq",
+  "mode": "option_id",
+  "section": "charts",
+  "family": "grouped_bar_sla",
+  "tier": 3,
+  "title": "Starter demo (vision): throughput vs P95 queue latency SLA chart",
+  "prompt": "Inspect `chart.png`, which plots Batch Throughput (req/min, teal bars) and P95 Latency (ms, amber bars) across five worker pools (`Pool A` through `Pool E`) against a dashed red `45 ms` SLA limit.\n\nAmong ONLY the worker pools whose P95 Latency is strictly below `45 ms`, which pool achieves the highest Batch Throughput, and how many `req/min` higher is its Batch Throughput than `Pool A`?",
+  "assets": [
+    "chart.png"
+  ],
+  "options": [
+    {
+      "id": "001",
+      "text": "Pool D (+84 req/min vs Pool A)"
+    },
+    {
+      "id": "002",
+      "text": "Pool B (+68 req/min vs Pool A)"
+    },
+    {
+      "id": "003",
+      "text": "Pool C (+46 req/min vs Pool A)"
+    },
+    {
+      "id": "004",
+      "text": "Pool C (+39 req/min vs Pool A)"
+    },
+    {
+      "id": "005",
+      "text": "Pool C (+14 req/min vs Pool A)"
+    },
+    {
+      "id": "006",
+      "text": "Pool E (+32 req/min vs Pool A)"
+    },
+    {
+      "id": "007",
+      "text": "Pool E (+28 req/min vs Pool A)"
+    },
+    {
+      "id": "008",
+      "text": "Pool A (+0 req/min vs Pool A)"
+    }
+  ],
+  "answer": "003"
+}

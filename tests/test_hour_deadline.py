@@ -108,3 +108,51 @@ class HourDeadlineTests(unittest.TestCase):
                 with condition:web.worker_stop=True;condition.notify_all()
                 thread.join(1)
                 for p in reversed(patches):p.stop()
+
+    def test_worker_deadline_regenerates_leaderboard_and_frontier_as_final(self):
+        import datetime as dt, hourglass, web
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'evaluations').mkdir();(root/'results').mkdir()
+            (root/'hourglass.py').write_text('import time\ntime.sleep(30)\n')
+            t0=time.time()-3600
+            manifest={'id':'deadbeef12345678','model':'fixture-model','benchmark_version':hourglass.BENCHMARK_VERSION,
+                      'scoring_policy':'net-hour-v3','round_policy':'whole-bank-slowest-wrong-first-v1',
+                      'state':'running','started':t0,'elapsed_s':3599.8,
+                      'active_intervals':[{'start':t0,'end':t0+3599.8}],
+                      'model_config_snapshot':{},'config_hash':web.evaluation_store.digest({}),
+                      'order':['a','b'],'expected':[{'task':'a','repeat':1,'weight':2.0,'vision':False},{'task':'b','repeat':1,'weight':1.0,'vision':False}]}
+            web.evaluation_store.write(root/'evaluations'/'deadbeef12345678.json',manifest)
+            row={'evaluation_id':'deadbeef12345678','task':'a','model':'fixture-model','run':1,
+                 'benchmark_version':hourglass.BENCHMARK_VERSION,'scoring_policy':'net-hour-v3',
+                 'status':'completed','solved':True,'duration_s':12.0,'tok_per_s':80.0,'completion_tokens':960,
+                 'tier':1,'ts':dt.datetime.fromtimestamp(t0+20,dt.timezone.utc).isoformat()}
+            (root/'results'/'results.jsonl').write_text(json.dumps(row)+'\n')
+            hourglass.cmd_leaderboard(None,rows=[row],root=root,emit=False)
+            self.assertIn('| in_progress |',(root/'leaderboard.md').read_text())
+            condition=threading.Condition();done=deque()
+            job={'id':'deadbeef12345678','tasks':['a','b'],'model':'fixture-model','state':'pending',
+                 'scoring_policy':'net-hour-v3','round_policy':'whole-bank-slowest-wrong-first-v1',
+                 'started':t0,'elapsed_s':3599.8,'active_intervals':[{'start':t0,'end':t0+3599.8}]}
+            patches=[mock.patch.object(web,'ROOT',root),mock.patch.object(web,'LOGS',root/'logs'),
+                     mock.patch.object(web,'queue',deque([job])),mock.patch.object(web,'running',[]),
+                     mock.patch.object(web,'done',done),mock.patch.object(web,'condition',condition),
+                     mock.patch.object(web,'worker_stop',False),mock.patch.object(hour_deadline,'chime')]
+            for p in patches:p.start()
+            thread=threading.Thread(target=web.worker)
+            try:
+                thread.start()
+                with condition:
+                    self.assertTrue(condition.wait_for(lambda:bool(done),timeout=4))
+                    web.worker_stop=True;condition.notify_all()
+                thread.join(1)
+                self.assertEqual(job['state'],'stopped',job)
+                self.assertEqual(job['stop_reason'],'hour_limit')
+                board=(root/'leaderboard.md').read_text()
+                self.assertNotIn('| in_progress |',board)
+                self.assertIn('| fixture-model | deadbeef | 2 | 2.0 | 1 | 2.0 | 0 | final |',board)
+                self.assertIn('fixture-model',(root/'frontier.md').read_text())
+            finally:
+                with condition:web.worker_stop=True;condition.notify_all()
+                thread.join(1)
+                for p in reversed(patches):p.stop()

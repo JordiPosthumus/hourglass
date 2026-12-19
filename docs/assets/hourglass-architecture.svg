@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" role="img" aria-label="Hourglass architecture, OS sandbox isolation boundary, and net-hour-v3 60-minute scoring loop">
+  <defs>
+    <style>
+      .bg { fill: #f7f8f5; }
+      .grid { stroke: #e5eae4; stroke-width: 1; }
+      .panel { fill: #ffffff; stroke: #233029; stroke-width: 1.5; rx: 10; }
+      .panel-dark { fill: #131b24; stroke: #131b24; stroke-width: 1.5; rx: 10; }
+      .sandbox-box { fill: #f1f7f3; stroke: #177b61; stroke-width: 2; stroke-dasharray: 7 5; rx: 12; }
+      .deny-pill { fill: #fbe9e7; stroke: #c0392b; stroke-width: 1.3; rx: 6; }
+      .tag-lime { fill: #c6e93b; rx: 5; }
+      .tag-teal { fill: #e1f3ec; stroke: #177b61; stroke-width: 1; rx: 5; }
+      .h1 { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #131b24; letter-spacing: 0.4px; }
+      .h2 { font: 700 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #131b24; letter-spacing: 0.3px; }
+      .h2-light { font: 700 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #eef4f8; letter-spacing: 0.3px; }
+      .body { font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #3c4d44; }
+      .body-light { font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #a9bacb; }
+      .mono { font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #177b61; }
+      .mono-dark { font: 700 11.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #131b24; }
+      .mono-lime { font: 700 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #c6e93b; }
+      .deny-txt { font: 700 10.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #b02a1e; }
+      .arrow { stroke: #233029; stroke-width: 1.8; fill: none; }
+      .arrow-teal { stroke: #177b61; stroke-width: 2; fill: none; }
+    </style>
+    <marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#233029"/>
+    </marker>
+    <marker id="head-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#177b61"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="500" class="bg" rx="14"/>
+  <line x1="24" y1="64" x2="1176" y2="64" class="grid"/>
+
+  <!-- Header -->
+  <text x="32" y="42" class="h1">HOURGLASS 4.1 · EXECUTION ISOLATION &amp; NET-HOUR-V3 SCORING PIPELINE</text>
+  <rect x="976" y="22" width="192" height="26" class="tag-lime"/>
+  <text x="1072" y="39" text-anchor="middle" class="mono-dark">3,600s ACTIVE WINDOW</text>
+
+  <!-- Column 1: Private Bank -->
+  <rect x="32" y="88" width="256" height="278" class="panel"/>
+  <text x="48" y="114" class="h2">1. YOUR PRIVATE BANK</text>
+  <text x="48" y="132" class="mono">tasks/&lt;id&gt;/task.json (.gitignored)</text>
+
+  <rect x="48" y="148" width="224" height="54" class="tag-teal"/>
+  <text x="60" y="168" class="h2">Repo Bugfixes &amp; Discovery</text>
+  <text x="60" y="186" class="body">Seeded defects + hidden verify/ tests</text>
+
+  <rect x="48" y="212" width="224" height="54" class="tag-teal"/>
+  <text x="60" y="232" class="h2">Multimodal Chart VQA</text>
+  <text x="60" y="250" class="body">Deterministic PNG + randomized IDs</text>
+
+  <rect x="48" y="276" width="224" height="54" class="tag-teal"/>
+  <text x="60" y="296" class="h2">Rule-System Challenges</text>
+  <text x="60" y="314" class="body">Exact specs + workspace input.json</text>
+
+  <text x="48" y="350" class="body">Answer keys never enter workspace.</text>
+
+  <!-- Column 2: Controller -->
+  <rect x="330" y="88" width="262" height="278" class="panel"/>
+  <text x="346" y="114" class="h2">2. TIMED CONTROLLER</text>
+  <text x="346" y="132" class="mono">http://127.0.0.1:4534 (web.py)</text>
+
+  <text x="346" y="160" class="body">&#x2022; Unscored 128-tok server warm-up</text>
+  <text x="346" y="182" class="body">&#x2022; Freezes full bank, weights &amp; model</text>
+  <text x="346" y="204" class="body">&#x2022; Round 1: easy&#x2192;medium&#x2192;hard rotation</text>
+  <text x="346" y="226" class="body">&#x2022; Round 2+: wrong &#x2192; unfinished &#x2192;</text>
+  <text x="356" y="244" class="body">correct (slowest latest attempt first)</text>
+  <text x="346" y="268" class="body">&#x2022; Per-run seeded option ID shuffle</text>
+  <text x="346" y="290" class="body">&#x2022; Pauses excluded; SIGTERM at 3,600s</text>
+  <text x="346" y="312" class="body">&#x2022; Live decode TPS &amp; slot telemetry</text>
+
+  <rect x="346" y="328" width="230" height="24" class="deny-pill"/>
+  <text x="461" y="344" text-anchor="middle" class="deny-txt">KEYS + DIAGNOSTICS OUTSIDE CWD</text>
+
+  <!-- Column 3: OS Sandbox + Frozen Pi -->
+  <rect x="634" y="84" width="286" height="286" class="sandbox-box"/>
+  <text x="650" y="108" class="mono">macOS sandbox-exec (ALLOWLIST)</text>
+
+  <rect x="650" y="120" width="254" height="174" class="panel"/>
+  <text x="666" y="144" class="h2">3. FROZEN PI 0.85.1 HARNESS</text>
+  <text x="666" y="162" class="mono">13,542 files SHA-256 verified</text>
+  <text x="666" y="186" class="body">&#x2022; Fresh session &amp; git repo per attempt</text>
+  <text x="666" y="206" class="body">&#x2022; Tools: read, write, edit, bash</text>
+  <text x="666" y="226" class="body">&#x2022; Final tool: submit / answer_question</text>
+  <text x="666" y="246" class="body">&#x2022; Native Pi compaction &amp; thinking</text>
+  <text x="666" y="266" class="body">&#x2022; No turn cap; HTTP idle timer disabled</text>
+
+  <rect x="650" y="306" width="254" height="48" class="deny-pill"/>
+  <text x="777" y="326" text-anchor="middle" class="deny-txt">DENIED: network*, $HOME, /tmp,</text>
+  <text x="777" y="343" text-anchor="middle" class="deny-txt">tasks/, evaluations/, results/</text>
+
+  <!-- Column 4: Local Inference Server -->
+  <rect x="962" y="88" width="206" height="278" class="panel-dark"/>
+  <text x="978" y="114" class="h2-light">4. LOCAL LLM SERVER</text>
+  <text x="978" y="133" class="mono-lime">pi-native-v1 / OpenAI API</text>
+
+  <text x="978" y="162" class="body-light">&#x2022; vLLM (output_budget: server)</text>
+  <text x="978" y="184" class="body-light">&#x2022; SGLang &amp; llama.cpp</text>
+  <text x="978" y="206" class="body-light">&#x2022; LM Studio (/api/v1/models)</text>
+  <text x="978" y="228" class="body-light">&#x2022; oMLX &amp; MLX-VLM (Apple M-series)</text>
+  <text x="978" y="250" class="body-light">&#x2022; DS4 / TensorFold / MTPLX</text>
+  <text x="978" y="272" class="body-light">&#x2022; Ollama</text>
+
+  <line x1="978" y1="292" x2="1152" y2="292" stroke="#29384a" stroke-width="1"/>
+  <text x="978" y="314" class="body-light">Text + Vision ("image")</text>
+  <text x="978" y="334" class="body-light">Thinking &amp; tool calls bill</text>
+  <text x="978" y="350" class="body-light">the same 60-minute clock.</text>
+
+  <!-- Horizontal connectors -->
+  <line x1="288" y1="224" x2="326" y2="224" class="arrow" marker-end="url(#head)"/>
+  <line x1="592" y1="210" x2="646" y2="210" class="arrow-teal" marker-end="url(#head-teal)"/>
+  <line x1="904" y1="206" x2="958" y2="206" class="arrow" marker-end="url(#head)" marker-start="url(#head)"/>
+
+  <!-- Bottom Bar: Net-Hour-v3 Scoring Ledger -->
+  <rect x="32" y="392" width="1136" height="84" class="panel-dark"/>
+  <text x="52" y="420" class="mono-lime">5. OFFICIAL SCORE · NET-HOUR-V3 (TOTAL-POINTS-V1)</text>
+  <text x="52" y="444" class="body-light">Correct attempt within 3,600s: +authored weight (1.0 to 2.0 pts)   |   Wrong final answer: -1.0 pt   |   Unfinished / unsupported vision: 0.0 pts</text>
+  <text x="52" y="463" class="body-light">Every whole-bank round attempt adds its own reward or penalty. Frozen manifests, Leaderboard, Pareto Frontier, and key-free SVG reports.</text>
+
+  <line x1="461" y1="366" x2="461" y2="388" class="arrow" marker-end="url(#head)"/>
+</svg>

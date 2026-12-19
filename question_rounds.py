@@ -1,4 +1,5 @@
 """Whole-bank rounds within one clock; no previous answers enter model context."""
+from context_budget import recorded_budget_failure
 import math
 import scoring_policy
 
@@ -11,7 +12,7 @@ def enabled(job):
 
 def resolved(rows, task, number):
     return any(r.get('task') == task and r.get('run', 1) == number
-               and r.get('status') in ('completed', 'timeout') for r in rows)
+               and (r.get('status') in ('completed', 'timeout') or recorded_budget_failure(r)) for r in rows)
 
 
 def next_order(order, rows, number):

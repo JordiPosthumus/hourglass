@@ -4,6 +4,18 @@
     "hello-world": {
       "summary": "Repair incorrect arithmetic in a calculator",
       "task_sha": "9b71896e2af9279a"
+    },
+    "demo-repo-bugfix": {
+      "summary": "Fix boundary eviction in rolling ledger",
+      "task_sha": "b27fc8496bb6bdbc"
+    },
+    "demo-chart-vision": {
+      "summary": "Compare throughput across low-latency worker pools",
+      "task_sha": "417fa35b510031aa"
+    },
+    "demo-rule-system": {
+      "summary": "Simulate priority token-bucket router state machine",
+      "task_sha": "a817097d8a3e6f1d"
     }
   }
 }

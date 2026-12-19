@@ -113,7 +113,7 @@ class ModelPicker {
     let profileEditor;
     const input = (key, label, placeholder = '', numeric = false) => `<label class="model-field">${label}<input id="mf-${key}" ${numeric ? 'type="number" min="1" step="1"' : 'type="text"'} placeholder="${e(placeholder)}" ${key === 'hardware' ? 'maxlength="160"' : ''}></label>`;
     this.dialog(copy ? 'Duplicate model configuration' : source === 'lmstudio' ? 'Add from LM Studio' : 'Add a server model', `
-      <p class="help">${source === 'lmstudio' ? 'Choose from your local library. Discovery reads lms; load models with your usual LM Studio settings.' : 'Paste an endpoint to see its advertised models and settings, including DS4 and other OpenAI-compatible servers.'}</p>
+      <p class="help">${source === 'lmstudio' ? 'Choose from your local library. Discovery reads lms and the server’s model capabilities; load models with your usual LM Studio settings.' : 'Paste an endpoint to see its advertised models and settings, including DS4 and other OpenAI-compatible servers.'}</p>
       <div class="model-discovery-bar">${input('base_url','Server endpoint','http://server:8000/v1')}<button id="inspectModelEndpoint" class="button secondary">${source === 'lmstudio' ? 'Refresh library' : 'Inspect endpoint'}</button></div>
       <label class="model-field">API key<input id="mf-api_key" type="password" autocomplete="off" spellcheck="false" placeholder="The key configured on this server" aria-describedby="serverKeyHelp"></label><p id="serverKeyHelp" class="help" role="status">Use the exact key configured on your server. Leave blank only if the server allows it. Successful keys are remembered in this browser and saved with any model you add.</p>
       <p id="modelDiscoveryStatus" class="help" role="status"></p>
@@ -122,7 +122,7 @@ class ModelPicker {
       <div id="selectedModelFacts"></div><h3>Configuration to add</h3><div class="model-form-grid">${input('name','Display name','My server · model')}${input('model','Model ID','Exact ID served by the endpoint')}${input('hardware','Hardware description','Inference machine and accelerator')}${input('max_tokens','Model output capacity','Declared model maximum',true)}${input('context_window','Context capacity','Reported serving capacity',true)}</div>
       <p class="help">Standard Pi treats output capacity as a ceiling and calculates a smaller allowance when the prompt and history need space. A reported total context is only an upper bound for output. Review the declared capacities before saving.</p>
       ${InferenceProfileEditor.markup()}
-      <details><summary>Additional JSON fields</summary><p class="help">Optional existing provider fields. Form values above take precedence. Duplicating preserves additional fields exactly.</p><textarea id="modelExtraFields" class="model-json" spellcheck="false">${e(JSON.stringify(extras,null,2))}</textarea></details>
+      <details><summary>Additional JSON fields</summary><p class="help">Optional existing provider fields. Edited sampling controls take precedence for those fields; untouched native fields retain your JSON edits. Duplicating preserves additional fields.</p><textarea id="modelExtraFields" class="model-json" spellcheck="false">${e(JSON.stringify(extras,null,2))}</textarea></details>
       <details><summary>Preview new JSON entry</summary><pre id="modelEntryPreview" class="previewtext"></pre></details><p id="modelFormError" class="help" role="alert"></p>`, [
       {label:'Cancel',click:()=>$('dialog').close()},
       {label:'Add model',primary:true,click:async b=>{
@@ -139,6 +139,8 @@ class ModelPicker {
     const build = () => { const entry=ModelForms.entry(Object.fromEntries(fields.map(k => [k,$('mf-'+k).value])), JSON.parse($('modelExtraFields').value)); return profileEditor ? profileEditor.apply(entry) : entry; };
     const preview = () => { try { const entry = build(); $('modelEntryPreview').textContent = JSON.stringify({...entry,...(entry.api_key ? {api_key:'[redacted]'} : {})},null,2); $('modelFormError').textContent = ''; } catch (error) { $('modelEntryPreview').textContent = error.message; } };
     fields.forEach(k => { $('mf-'+k).value = copy?.[k] ?? ''; $('mf-'+k).oninput = preview; });
+    $('mf-model').oninput = () => { profileEditor?.refreshNativeDraft(); preview(); };
+    $('mf-context_window').oninput = () => { profileEditor?.refreshNativeDraft(); preview(); };
     let keyStorage; try { keyStorage = window.localStorage; } catch {}
     const keyMemory = new ServerKeyMemory(keyStorage);
     let keyScope = copy?.api_key ? ServerKeyMemory.scope($('mf-base_url').value) : null;
@@ -152,7 +154,7 @@ class ModelPicker {
         ? `API key filled from ${saved.source} for this endpoint. You can replace it here.`
         : 'Use the exact key configured on your server. Leave blank only if the server allows it. Successful keys are remembered in this browser and saved with any model you add.';
     };
-    $('mf-base_url').oninput = () => { restoreServerKey(); preview(); };
+    $('mf-base_url').oninput = () => { restoreServerKey(); profileEditor?.refreshNativeDraft(); preview(); };
     $('mf-api_key').oninput = () => {
       $('serverKeyHelp').textContent = 'This key will be remembered for this endpoint after a successful connection. The server decides whether it is accepted.';
       preview();
@@ -160,7 +162,7 @@ class ModelPicker {
     restoreServerKey();
     if (copy?.extra?.max_tokens !== undefined) $('mf-max_tokens').value = copy.extra.max_tokens;
     if (copy) $('mf-name').value = ModelForms.uniqueName(copy.name, this.getState().model_configs);
-    $('modelExtraFields').oninput = preview;
+    $('modelExtraFields').oninput = () => { profileEditor?.refreshNativeDraft(); preview(); };
     let rows = [], selectedKey = null;
     const choose = row => {
       selectedKey = row.key || row.model_id;
@@ -173,6 +175,7 @@ class ModelPicker {
       if (!$('mf-hardware').value && knownHardware) $('mf-hardware').value = knownHardware.hardware;
       $('selectedModelFacts').innerHTML = `<details open><summary>Selected model reports</summary><dl class="reviewgrid"><dt>Provider</dt><dd>${e(row.provider || 'Not reported')}</dd><dt>Context</dt><dd>${e(row.context_length || 'Not reported')}</dd><dt>Maximum output</dt><dd>${e(row.max_output_tokens || 'Not reported')}</dd><dt>Supported parameters</dt><dd>${e(row.supported_parameters?.join(', ') || 'Not reported')}</dd></dl>${row.metadata ? `<details><summary>Reported model settings</summary><pre class="previewtext">${e(JSON.stringify(row.metadata,null,2))}</pre></details>` : ''}</details>`;
       $('mf-context_window').value = row.context_length || ''; // Use reported serving capacity, not the model's theoretical maximum.
+      profileEditor?.selectModel(row);
       preview(); renderRows();
     };
     const renderRows = () => {
@@ -187,13 +190,14 @@ class ModelPicker {
       const b = $('inspectModelEndpoint'); b.disabled = true; $('modelDiscoveryStatus').textContent = 'Reading model metadata…';
       const inspectedEndpoint = $('mf-base_url').value, inspectedKey = $('mf-api_key').value;
       try {
-        const result = source === 'lmstudio' ? await this.api('/api/model-library/lmstudio') : await this.api('/api/model-library/server', {base_url:inspectedEndpoint,api_key:inspectedKey});
+        const result = source === 'lmstudio' ? await this.api('/api/model-library/lmstudio', {base_url:inspectedEndpoint,api_key:inspectedKey}) : await this.api('/api/model-library/server', {base_url:inspectedEndpoint,api_key:inspectedKey});
         if (!alive()) return;
-        if (source === 'server' && (ServerKeyMemory.scope($('mf-base_url').value) !== ServerKeyMemory.scope(inspectedEndpoint) || $('mf-api_key').value !== inspectedKey)) {
+        if (ServerKeyMemory.scope($('mf-base_url').value) !== ServerKeyMemory.scope(inspectedEndpoint) || $('mf-api_key').value !== inspectedKey) {
           $('modelDiscoveryStatus').textContent = 'Connection details changed while checking. Inspect the endpoint again.'; return;
         }
         rows = result.models || []; $('mf-base_url').value = result.base_url;
         if (source === 'lmstudio') restoreServerKey();
+        if (source === 'lmstudio' && result.capabilities_status === 200 && ServerKeyMemory.scope(result.base_url) === ServerKeyMemory.scope(inspectedEndpoint)) keyMemory.remember(result.base_url,inspectedKey);
         if (source === 'server' && !result.error && rows.length && ServerKeyMemory.scope(result.base_url) === ServerKeyMemory.scope(inspectedEndpoint)) {
           keyScope = ServerKeyMemory.scope(result.base_url);
           const saved = keyMemory.remember(result.base_url, inspectedKey);
@@ -202,13 +206,14 @@ class ModelPicker {
             : 'Connected. This server accepted the request without an API key.';
         }
         $('modelDiscoveryStatus').textContent = source === 'lmstudio' ? `${rows.length} library entries · server ${result.server_running ? 'running' : 'not running'}. No model was loaded or unloaded.` : ServerKeyMemory.rejection(result, inspectedKey) || `${result.kind} · ${rows.length} model${rows.length === 1 ? '' : 's'} · ${result.reachable ? 'Endpoint responded' : 'Could not reach endpoint'}.`;
+        if (source === 'lmstudio' && result.capabilities_error) $('modelDiscoveryStatus').textContent += result.capabilities_status === 401 || result.capabilities_status === 403 ? ' Thinking metadata requires an accepted API key. Enter it above and refresh the library.' : ' The server did not provide thinking metadata.';
         $('modelDiscoveryReport').innerHTML = source === 'lmstudio' ? '' : `<details open><summary>What the endpoint reports</summary><dl class="reviewgrid"><dt>HTTP server</dt><dd>${e(result.http_server || 'Not reported')}</dd>${(result.reported || []).map(r=>`<dt>${e(r.label)}</dt><dd>${e(typeof r.value === 'object' ? JSON.stringify(r.value) : r.value)} <small>(${e(r.source)})</small></dd>`).join('')}</dl><p class="help">Unreported settings remain unknown. Inspection sends only metadata GET requests.</p><details><summary>Discovery responses and model metadata</summary><pre class="previewtext">${e(JSON.stringify({probes:result.probes,models:rows},null,2))}</pre></details></details>`;
         if (!rows.length && !result.error) $('modelDiscoveryStatus').textContent += ' You can enter a model ID manually below.';
         renderRows(); preview();
       } catch (error) { if (alive()) $('modelDiscoveryStatus').textContent = error.message; }
       finally { if (alive()) b.disabled = false; }
     };
-    profileEditor = new InferenceProfileEditor({$,esc:e,api:this.api,copy,preview});
+    profileEditor = new InferenceProfileEditor({$,esc:e,api:this.api,copy,preview,defaultBackend:source === 'lmstudio' ? 'lmstudio' : undefined,readDraft:() => ({...JSON.parse($('modelExtraFields').value),model:$('mf-model').value,base_url:$('mf-base_url').value,context_window:Number($('mf-context_window').value)})});
     profileEditor.mount();
     preview(); if (source === 'lmstudio') $('inspectModelEndpoint').click();
   }

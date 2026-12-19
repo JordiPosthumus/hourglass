@@ -76,6 +76,32 @@ class EndpointTelemetry(unittest.TestCase):
         self.assertEqual(r.llamacpp(slots(80, 2), 114)[0], [])
         self.assertEqual(r.llamacpp(slots(80, 2), 128)[0], [])
 
+    def test_llamacpp_singleton_progress_array_and_request_boundaries(self):
+        r = self.reader()
+        def slots(tokens, request=176):
+            return [{'id':0,'is_processing':False},
+                    {'id':3,'id_task':request,'is_processing':True,
+                     'next_token':[{'n_decoded':tokens,'content':'PRIVATE'}]}]
+        self.assertEqual(r.llamacpp(slots(0),100)[0],[])
+        self.assertEqual(r.llamacpp(slots(20),102)[0],[],'The first decode interval can contain prefill')
+        samples,status=r.llamacpp(slots(100),104)
+        self.assertEqual(samples[0]['tps'],40)
+        self.assertEqual(samples[0]['request_id'],'176')
+        self.assertEqual(samples[0]['slot'],3)
+        self.assertEqual(status['observed_requests'],1)
+        self.assertEqual(status['server_phase'],'decode')
+        self.assertNotIn('PRIVATE',json.dumps([samples,status]))
+        self.assertEqual(r.llamacpp(slots(10,177),106)[0],[])
+        self.assertEqual(r.llamacpp(slots(20,177),120)[0],[],'Do not bridge stale intervals')
+
+    def test_llamacpp_malformed_progress_keeps_counts_without_inventing_speed(self):
+        for progress in [None,[],[{'n_decoded':1},{'n_decoded':2}],[None],42,'bad',{'n_decoded':True}]:
+            r=self.reader()
+            samples,status=r.llamacpp([{'id':0,'id_task':1,'is_processing':True,'next_token':progress}],100)
+            self.assertEqual(samples,[])
+            self.assertEqual(status['observed_requests'],1)
+            self.assertEqual(status['server_phase'],'working')
+
     def test_dsg_only_uses_pinned_worker_and_marks_stale_counts(self):
         r = self.reader(worker_id='chosen')
         data = {'service': 'dwarf-star-gate-dashboard', 'gateway_at': 100000,

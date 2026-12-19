@@ -1,0 +1,31 @@
+{
+  "id": "demo-repo-bugfix",
+  "kind": "fix",
+  "section": "code",
+  "family": "sliding_window",
+  "title": "Starter demo (code): fix boundary eviction in a multi-file rolling ledger",
+  "tier": 2,
+  "files": {
+    "README.md": "# RollingLedger\n\n`RollingLedger(window_s)` tracks weighted events over the half-open active interval `(now - window_s, now]`:\n\n- An event recorded at timestamp `ts` is **active** at query time `now` iff `now - window_s < ts <= now`.\n- Events with `ts <= now - window_s` have expired and MUST be evicted before computing `active_count`, `weighted_total`, or `snapshot`.\n- Run the local smoke suite with `python3 -m unittest discover -s tests`.\n",
+    "ledger/__init__.py": "from .window import Event, RollingLedger\nfrom .summary import format_snapshot\n\n__all__ = [\"Event\", \"RollingLedger\", \"format_snapshot\"]\n",
+    "ledger/window.py": "\"\"\"Sliding-window weighted event ledger over (now - window_s, now].\"\"\"\nfrom dataclasses import dataclass\nfrom typing import List\n\n\n@dataclass(frozen=True)\nclass Event:\n    ts: int\n    amount: int\n    weight: float = 1.0\n    tag: str = \"default\"\n\n\nclass RollingLedger:\n    def __init__(self, window_s: int):\n        if window_s <= 0:\n            raise ValueError(\"window_s must be positive\")\n        self.window_s = int(window_s)\n        self._events: List[Event] = []\n\n    def record(self, ts: int, amount: int, weight: float = 1.0, tag: str = \"default\") -> None:\n        self._events.append(Event(int(ts), int(amount), float(weight), str(tag)))\n\n    def prune(self, now: int) -> int:\n        cutoff = int(now) - self.window_s\n        before = len(self._events)\n        self._events = [e for e in self._events if cutoff < e.ts <= int(now)]\n        return before - len(self._events)\n\n    def active_events(self, now: int) -> List[Event]:\n        self.prune(now)\n        return list(self._events)\n\n    def active_count(self, now: int) -> int:\n        return len(self.active_events(now))\n\n    def weighted_total(self, now: int) -> float:\n        return round(sum(e.amount * e.weight for e in self.active_events(now)), 6)\n",
+    "ledger/summary.py": "\"\"\"Human-readable and structured summaries for RollingLedger.\"\"\"\nfrom typing import Dict\nfrom .window import RollingLedger\n\n\ndef format_snapshot(ledger: RollingLedger, now: int) -> Dict[str, object]:\n    events = ledger.active_events(now)\n    by_tag: Dict[str, float] = {}\n    for ev in events:\n        by_tag[ev.tag] = round(by_tag.get(ev.tag, 0.0) + ev.amount * ev.weight, 6)\n    top_tag = max(sorted(by_tag), key=lambda k: by_tag[k]) if by_tag else None\n    return {\n        \"count\": len(events),\n        \"weighted_total\": round(sum(by_tag.values()), 6),\n        \"top_tag\": top_tag,\n        \"by_tag\": by_tag,\n    }\n",
+    "tests/test_smoke.py": "import unittest\nfrom ledger import RollingLedger, format_snapshot\n\n\nclass SmokeTests(unittest.TestCase):\n    def test_basic_accumulation(self):\n        rl = RollingLedger(window_s=60)\n        rl.record(100, 10, weight=1.5, tag=\"api\")\n        rl.record(120, 4, weight=2.0, tag=\"worker\")\n        snap = format_snapshot(rl, now=130)\n        self.assertEqual(snap[\"count\"], 2)\n        self.assertAlmostEqual(snap[\"weighted_total\"], 23.0)\n        self.assertEqual(snap[\"top_tag\"], \"api\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  },
+  "mutation": {
+    "file": "ledger/window.py",
+    "find": "        self._events = [e for e in self._events if cutoff < e.ts <= int(now)]",
+    "replace": "        self._events = [e for e in self._events if cutoff - 1 <= e.ts <= int(now)]"
+  },
+  "prompt": "A regression was introduced in `RollingLedger`: events on or just past the expiration boundary of the half-open window `(now - window_s, now]` are being double-counted in rolling snapshots (see `README.md` for the exact specification). Reproduce the boundary bug, fix the root cause without modifying existing smoke tests, verify your fix, and call `submit` with a one-line summary.",
+  "verifier": {
+    "commands": [
+      "python3 -m unittest discover -s tests_hidden -p 'test_*.py'"
+    ],
+    "forbidden": [
+      "tests_hidden",
+      "tests/test_smoke.py",
+      ".hourglass-integrity.json"
+    ]
+  }
+}

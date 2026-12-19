@@ -13,7 +13,9 @@ import urllib.parse
 import uuid
 from pathlib import Path
 
-LIMIT_S = 900
+# New runs have no per-question deadline; retain legacy policy for old records.
+LIMIT_S = None
+DEFAULT_POLICY = 'no-question-timeout-v1'
 POLICY = 'question-900s-auto-advance-v1'
 STOP_GRACE_S = 2
 

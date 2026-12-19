@@ -67,12 +67,20 @@ BACKENDS = {
         'source': 'https://docs.ollama.com/api/openai-compatibility',
         'note': 'OpenAI-compatible chat API checked 2026-09-10. Native options such as top_k are not advertised on this API. Reasoning effort depends on the served model.',
     },
+    'mlxvlm': {
+        'label': 'MLX-VLM', 'fields': {**identity(*COMMON, 'top_k', 'min_p', 'repetition_penalty'),
+                                       'enable_thinking': 'enable_thinking',
+                                       'reasoning_effort': 'reasoning_effort'},
+        'source': 'https://github.com/Neywa-Labs/mlx-vlm/blob/main/mlx_vlm/server/schemas.py',
+        'note': 'Chat-completions schema checked 2026-11-20. Thinking controls are TOP-LEVEL enable_thinking and reasoning_effort fields; this server does not read chat_template_kwargs, so it is ineligible for the chat-template mapping used by oMLX/vLLM/llama.cpp. Effort accepts none/minimal/low/medium/high/xhigh/max.',
+    },
 }
 
 
 def catalog():
     return {'era': ERA, 'native_era': __import__('stock_pi').ERA, 'mapping_version': MAPPING_VERSION, 'fields': FIELDS,
             'backends': copy.deepcopy(BACKENDS),
+            'native_compat': {name: __import__('stock_pi').compatibility(name) for name in BACKENDS},
             'lanes': {'standard': 'No thinking mode (manual)', 'thinking': 'Thinking',
                       'non-thinking': 'Non-thinking', 'think-max': 'Think Max'}}
 

@@ -1,5 +1,8 @@
+import './no-request-timeout.mjs';
 // Separate conversation: no benchmark question, tools, files or answer recording.
 import fs from 'node:fs';
+import {configureHttpDispatcher} from '../vendor/pi-0.85.1/dist/core/http-dispatcher.js';
+configureHttpDispatcher(0);
 import {streamSimple} from '../vendor/pi-0.85.1/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js';
 import {DEFAULT_THINKING_LEVEL} from '../vendor/pi-0.85.1/dist/core/defaults.js';
 import {applyExplicitSettings,dsgRouteFetch} from './inference-settings.mjs';

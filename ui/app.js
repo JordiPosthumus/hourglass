@@ -80,7 +80,7 @@ $('reviewRun').onclick=async()=>{
     ${row('Run length','One active hour; whole-bank rounds as time allows')}
 
     ${row('Output allowance',m.output_budget==='pi'?`Native Pi, up to the declared ${m.max_tokens}-token model capacity, sized to fit context`:m.output_budget==='server'?'Server controlled':`${m.extra?.max_tokens??m.max_tokens??1024} tokens, from saved settings`)}
-    ${m.output_budget==='pi'?row('Pi session',`Thinking: ${m.pi_thinking_level||'Pi default (medium where supported)'}; automatic compaction; five-minute HTTP idle timeout`):''}
+    ${m.output_budget==='pi'?row('Pi session',`Thinking: ${m.pi_thinking_level||'Pi default (medium where supported)'}; automatic compaction; HTTP idle timeout disabled`):''}
     <dt>Execution</dt><dd>Easy → medium → hard, rotating subjects, with a challenge after every four regular questions when available. Repository discovery follows every eight existing questions, cycling Games, Hourglass and DSG. Then repeat the whole bank: wrong answers → unfinished → correct, slowest first within each group using the latest attempt. Each attempt has 15 minutes; every attempt adds its award or penalty. One shared 60-minute clock.</dd>
   </dl><details><summary>Question order · ${tasks.length} questions</summary><ol class="reviewlist">${tasks.map(t=>`<li><strong>${esc(t.id)}</strong> · ${esc(t.title)}</li>`).join('')}</ol></details>
   <p id="startRunError" class="notice error" role="alert" tabindex="-1" hidden></p>
@@ -295,7 +295,7 @@ function thinkingDetails(r){
 
 
 function questionReviewFlag(id){
-  const flag=QUESTION_REVIEW_FLAGS[id];if(!flag)return '';
+  const flag=(typeof QUESTION_REVIEW_FLAGS==='object'&&QUESTION_REVIEW_FLAGS)?QUESTION_REVIEW_FLAGS[id]:null;if(!flag)return '';
   const label=flag.status==='setup_candidate'?'Setup-check candidate':'Cut candidate';
   return ` <span class="question-review-flag">${label} <button type="button" class="metric-help" aria-label="Why ${esc(id)} is flagged" data-help="${esc(flag.reason+' Provisional review flag only. This question remains included and scored normally. Compare the 27B, 9B and 0.8B results before deciding.')}" >?</button></span>`;
 }

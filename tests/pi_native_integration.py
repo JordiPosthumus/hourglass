@@ -49,7 +49,7 @@ class StockPi(unittest.TestCase):
         self.assertNotEqual(actual[0]['max_tokens'],actual[1]['max_tokens'])
         session=metrics['pi_session']
         self.assertEqual(session['thinking_level'],'xhigh')
-        self.assertEqual(session['http_idle_timeout_ms'],300000)
+        self.assertEqual(session['http_idle_timeout_ms'],0)
         self.assertEqual(session['compaction'],{'enabled':True,'reserveTokens':16384,'keepRecentTokens':20000})
         self.assertTrue(session['retry']['enabled'])
         self.assertEqual(session['retry']['maxRetries'],3)
@@ -65,6 +65,26 @@ class StockPi(unittest.TestCase):
             self.assertNotIn('chat_template_kwargs',request)
         self.assertEqual(len(metrics['requested_settings']),len(self.requests))
 
+    def test_fresh_model_editor_levels_reach_backend(self):
+        entries=json.loads(subprocess.check_output(['node','tests/test_inference_profile_editor.js','--thinking-fixtures'],cwd=ROOT,text=True))
+        for cfg in entries:
+            level=cfg['pi_thinking_level']
+            with self.subTest(level=level):
+                self.requests.clear();self.raw.clear();self.successes=0
+                cfg['base_url']=f'http://127.0.0.1:{self.server.server_port}/v1'
+                _,metrics,answer,_=self.run_profile(cfg)
+                self.assertEqual(answer,{'option':'001'})
+                self.assertEqual(metrics['pi_session']['thinking_level'],level)
+                self.assertTrue(metrics['pi_session']['compaction']['enabled'])
+                self.assertEqual(metrics['context_window'],262144)
+                for request in self.requests:
+                    thinking=request['chat_template_kwargs']
+                    self.assertEqual(thinking['enable_thinking'],level!='off')
+                    if level=='off':self.assertNotIn('reasoning_effort',thinking)
+                    else:self.assertEqual(thinking['reasoning_effort'],level)
+                    self.assertGreater(request['max_tokens'],0)
+                    self.assertLess(request['max_tokens'],262144)
+
     def test_automatic_compaction_keeps_selected_thinking(self):
         self.reported_prompt_tokens=250000
         _,metrics,answer,_=self.run_profile(self.cfg())
@@ -75,6 +95,87 @@ class StockPi(unittest.TestCase):
             self.assertEqual(request['chat_template_kwargs']['reasoning_effort'],'xhigh')
         self.assertTrue(all(r['max_tokens']<=13107 for r in summaries),'Use Pi’s compaction allowance, not the model output capacity.')
         self.assertEqual(len(metrics['requested_settings']),len(self.requests))
+
+    def test_ds4_editor_choices_reach_native_provider(self):
+        entries=json.loads(subprocess.check_output(['node','tests/test_inference_profile_editor.js','--ds4-fixtures'],cwd=ROOT,text=True))
+        for cfg in entries:
+            level=cfg['pi_thinking_level']
+            with self.subTest(level=level):
+                self.requests.clear();self.raw.clear();self.successes=0
+                cfg['base_url']=f'http://127.0.0.1:{self.server.server_port}/v1'
+                _,metrics,answer,_=self.run_profile(cfg)
+                self.assertEqual(answer,{'option':'001'})
+                self.assertEqual(metrics['pi_session']['thinking_level'],level)
+                self.assertTrue(metrics['pi_session']['compaction']['enabled'])
+                for request in self.requests:
+                    self.assertEqual(request['thinking'],{'type':'disabled' if level=='off' else 'enabled'})
+                    if level=='off':self.assertNotIn('reasoning_effort',request)
+                    else:self.assertEqual(request['reasoning_effort'],'high')
+                    self.assertGreater(request['max_tokens'],0)
+                    self.assertLess(request['max_tokens'],262144)
+
+    def test_lmstudio_binary_and_graded_thinking_reach_native_provider(self):
+        entries=json.loads(subprocess.check_output(['node','tests/test_inference_profile_editor.js','--lmstudio-fixtures'],cwd=ROOT,text=True))
+        for cfg in entries:
+            level=cfg['pi_thinking_level']
+            with self.subTest(level=level):
+                self.requests.clear();self.raw.clear();self.successes=0
+                cfg['base_url']=f'http://127.0.0.1:{self.server.server_port}/v1'
+                _,metrics,answer,_=self.run_profile(cfg)
+                self.assertEqual(answer,{'option':'001'})
+                self.assertEqual(metrics['pi_session']['thinking_level'],level)
+                self.assertTrue(metrics['pi_session']['compaction']['enabled'])
+                for request in self.requests:
+                    self.assertEqual(request['reasoning_effort'],'none' if level=='off' else level)
+                    self.assertNotIn('thinking',request)
+                    self.assertNotIn('chat_template_kwargs',request)
+                    self.assertNotIn('store',request)
+                    self.assertGreater(request['max_tokens'],60000)
+                    self.assertLess(request['max_tokens'],262144)
+
+    def test_llamacpp_template_efforts_reach_native_provider(self):
+        entries=json.loads(subprocess.check_output(['node','tests/test_inference_profile_editor.js','--llamacpp-fixtures'],cwd=ROOT,text=True))
+        for cfg in entries:
+            level=cfg['pi_thinking_level']
+            with self.subTest(level=level):
+                self.requests.clear();self.raw.clear();self.successes=0
+                cfg['base_url']=f'http://127.0.0.1:{self.server.server_port}/v1'
+                _,metrics,answer,_=self.run_profile(cfg)
+                self.assertEqual(answer,{'option':'001'})
+                self.assertEqual(metrics['pi_session']['thinking_level'],level)
+                self.assertTrue(metrics['pi_session']['compaction']['enabled'])
+                self.assertEqual(metrics['context_window'],262144)
+                for request in self.requests:
+                    self.assertEqual(request['chat_template_kwargs'],{'enable_thinking':True,'reasoning_effort':level})
+                    self.assertNotIn('reasoning_effort',request)
+                    self.assertGreater(request['max_tokens'],60000)
+                    self.assertLess(request['max_tokens'],262144)
+
+    def test_manual_thinking_formats_serialize_for_an_unknown_model(self):
+        entries=json.loads(subprocess.check_output(['node','tests/test_inference_profile_editor.js','--manual-fixtures'],cwd=ROOT,text=True))
+        for cfg in entries:
+            level=cfg['pi_thinking_level'];fmt=cfg['pi_model']['compat']['thinkingFormat']
+            with self.subTest(format=fmt,level=level):
+                self.requests.clear();self.raw.clear();self.successes=0
+                cfg['base_url']=f'http://127.0.0.1:{self.server.server_port}/v1'
+                _,metrics,answer,_=self.run_profile(cfg)
+                self.assertEqual(answer,{'option':'001'})
+                self.assertEqual(metrics['pi_session']['thinking_level'],level)
+                self.assertTrue(metrics['pi_session']['compaction']['enabled'])
+                for request in self.requests:
+                    if fmt=='chat-template':
+                        thinking=request['chat_template_kwargs']
+                        self.assertEqual(thinking['enable_thinking'],level!='off')
+                        if level=='off':self.assertNotIn('reasoning_effort',thinking)
+                        else:self.assertEqual(thinking['reasoning_effort'],level)
+                    else:
+                        if fmt in ('deepseek','zai'):self.assertEqual(request['thinking']['type'],'disabled' if level=='off' else 'enabled')
+                        if fmt=='qwen':self.assertEqual(request['enable_thinking'],level!='off')
+                        if fmt=='openai':self.assertEqual(request['reasoning_effort'],'none' if level=='off' else level)
+                        elif level=='off':self.assertNotIn('reasoning_effort',request)
+                        else:self.assertEqual(request['reasoning_effort'],level)
+                    self.assertGreater(request['max_tokens'],0)
+                    self.assertLess(request['max_tokens'],262144)
 
 
 if __name__=='__main__':unittest.main()

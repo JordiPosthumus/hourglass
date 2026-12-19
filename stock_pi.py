@@ -40,7 +40,13 @@ def validate(config):
     for name in ('max_tokens', 'context_window'):
         if type(config.get(name)) is not int or config[name] < 1:
             raise ValueError('Record a positive ' + name + ' model capacity.')
-    if config.get('output_budget') != 'pi':
+    # output_budget 'server' strips the client output reservation so the
+    # backend derives max_tokens from its own exact templated prompt count.
+    # Only certified where the backend's default fills the remaining window
+    # (vLLM chat-completions, verified against its protocol.py schema).
+    if config.get('output_budget') == 'server' and profile.get('backend') != 'vllm':
+        raise ValueError("output_budget: server is only certified on the vLLM backend, whose default fills the remaining window; use output_budget: pi.")
+    if config.get('output_budget') not in ('pi', 'server'):
         raise ValueError('Native Pi computes the output allowance; use output_budget: pi.')
     if config.get('pi_thinking_level') not in (None, *THINKING_LEVELS):
         raise ValueError('Choose a supported Pi thinking level.')
@@ -74,7 +80,9 @@ def compatibility(backend):
     # These are Pi's documented custom-provider fields, not a payload hook.
     compat = {'supportsStore': False, 'supportsDeveloperRole': False,
               'supportsStrictMode': False, 'maxTokensField': 'max_tokens'}
-    if backend == 'mtplx':
+    if backend in ('mtplx', 'mlxvlm'):
+        # Both take top-level enable_thinking + reasoning_effort (Qwen-style),
+        # not chat_template_kwargs.
         compat.update(thinkingFormat='qwen', supportsReasoningEffort=True,
                       requiresReasoningContentOnAssistantMessages=True)
     elif backend in ('vllm', 'sglang', 'omlx', 'llamacpp'):

@@ -37,4 +37,10 @@ reset.onclick();assert.equal(context.librarySort,'order');assert.equal(renders,1
 assert(!/id="(?:selectAll|selectMatching|clearSelection|selectionCount|librarySort|libraryDirection)"/.test(html));
 assert(!app.includes("store.get('selected'"));assert(!app.includes('data-task='));
 for(const key of keys)assert(html.includes(`data-library-sort="${key}"`));
+assert(fs.existsSync('ui/question-flags.js'));
+const flagCtx={esc:s=>String(s)};vm.createContext(flagCtx);
+vm.runInContext(app.slice(app.indexOf('function questionReviewFlag('),app.indexOf('async function renderCurrentQuestion(')),flagCtx);
+assert.equal(flagCtx.questionReviewFlag('hello-world'),'');
+vm.runInContext(fs.readFileSync('ui/question-flags.js','utf8'),flagCtx);
+assert.equal(flagCtx.questionReviewFlag('hello-world'),'');
 console.log('Question headings: all eight columns toggle direction with aria-sort; reset restores bank order; subset-selection controls are absent.');

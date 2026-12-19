@@ -60,6 +60,15 @@ class QuestionDeadlineTests(unittest.TestCase):
     thread.join(1)
     for p in reversed(patches):p.stop()
 
+ def test_no_question_timeout_still_obeys_hour_boundary(self):
+  # A hanging real child has no per-question limit, but the hour can stop it.
+  self.assertIsNone(qd.LIMIT_S)
+  job,rows,elapsed=self.exercise(tasks=('a',),hour_used=3599.7,question_limit=None)
+  self.assertEqual(job['stop_reason'],'hour_limit')
+  self.assertIsNone(job['question_deadline_at'])
+  self.assertFalse(any(r['status']=='timeout' for r in rows))
+  self.assertLess(elapsed,2)
+
  def test_single_attempt_timeout_then_auto_advance(self):
   job,rows,elapsed=self.exercise()
   self.assertEqual(job['state'],'completed',job)

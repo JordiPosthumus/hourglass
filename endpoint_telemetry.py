@@ -117,7 +117,7 @@ class Reader:
                                     scope='model_request', coverage='Requests for this model on the observed MTPLX server.')
 
     def prometheus(self, text, at, kind):
-        prefix = kind + ':'
+        prefix = 'tensorfold_' if kind == 'tensorfold' else kind + ':'
         metrics = {}
         label_model = self.source.get('metrics_model_id') or self.model
         for line in text.splitlines():
@@ -140,14 +140,19 @@ class Reader:
             if selected and any(name is not None for name, _ in values):
                 values = [(name, value) for name, value in values if name == label_model]
             return sum(value for _, value in values) if values else None
-        running_name = 'num_requests_running' if kind == 'vllm' else 'num_running_reqs'
+        running_name = 'requests_inflight' if kind == 'tensorfold' else 'num_requests_running' if kind == 'vllm' else 'num_running_reqs'
         waiting_name = 'num_requests_waiting' if kind == 'vllm' else 'num_queue_reqs'
-        generated = total('generation_tokens_total', True)
+        # TensorFold's completion_tokens_total updates only at request completion.
+        # Only the emitted counter is valid for live throughput.
+        generated_name = 'emitted_tokens_total' if kind == 'tensorfold' else 'generation_tokens_total'
+        generated = total(generated_name, True)
         running = total(running_name)
         if generated is None or running is None:
+            if kind == 'tensorfold':
+                raise Unavailable('TensorFold live progress is not exposed by this server build; the live-metrics patch must be activated during an idle restart.')
             raise Unavailable(f'{kind} live token counters are unavailable for this model; check /metrics and its model label.')
         selected_running = total(running_name, True)
-        labelled = any(name is not None for name, _ in metrics['generation_tokens_total'])
+        labelled = any(name is not None for name, _ in metrics[generated_name])
         scope = 'model_aggregate' if labelled else 'server_aggregate'
         prior = self.previous.get('counter')
         samples = []
@@ -220,7 +225,12 @@ class Reader:
         current = {}
         decoding = False
         for slot in active:
-            tokens = number((slot.get('next_token') or {}).get('n_decoded'))
+            progress = slot.get('next_token')
+            # Some llama.cpp builds serialize this object inside one array.
+            # Never combine multiple entries or guess a missing token count.
+            if isinstance(progress, list) and len(progress) == 1:
+                progress = progress[0]
+            tokens = number(progress.get('n_decoded')) if isinstance(progress, dict) else None
             if tokens is None or slot.get('id') is None or slot.get('id_task') is None:
                 continue
             key = f"{slot['id']}:{slot['id_task']}"
@@ -290,7 +300,7 @@ class Reader:
         if kind == 'mtplx':
             data = self.read('/v1/mtplx/snapshot')
             return self.mtplx(data, time.time())
-        if kind in ('vllm', 'sglang'):
+        if kind in ('vllm', 'sglang', 'tensorfold'):
             data = self.read('/metrics', as_json=False)
             return self.prometheus(data, time.time(), kind)
         if kind == 'omlx':
