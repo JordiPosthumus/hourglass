@@ -134,3 +134,6 @@ scoring window** on chart questions that take ~5–15 seconds with native vision
   - On `mlxvlm` and `mtplx`, thinking controls are top-level `enable_thinking` + `reasoning_effort` (`thinkingFormat: "qwen"`), **not** `chat_template_kwargs`.
 - **GLM-5.3-Flash (`llamacpp` / `ds4` / `vllm`):**
   - Publisher card (`zai-org/GLM-5.3-Flash`) declares `low`, `high`, and `max` (default `max`, `temperature: 1.0`, `top_p: 0.95`). When served behind `ds4` at `262,144` context, `max` remains gated by `ds4`'s `393,216`-token context floor; select `high` explicitly rather than faking `context_window`.
+- **Mistral 5 / `NemoChonk-Flash` (`vllm` / `spark-nemochonk`):**
+  - Always include `"min_p": 0.005` alongside `"temperature": 1.0, "top_p": 1.0` in `pi_model.samplingParams`. Over Tekken's `262,144` vocabulary, running `temperature: 1.0` + `top_p: 1.0` with `min_p: 0` samples low-probability tail tokens and degrades syntax ("caveman" phrasing) and tool formatting.
+  - Set `"input": ["text", "image"]` for the 30-layer Pixtral vision tower, and set `"requiresReasoningContentOnAssistantMessages": true` with `"chatTemplateKwargs": {"enable_thinking": true, "reasoning_effort": "high"}` inside `pi_model.compat` so multi-turn tool loops preserve `reasoning_content`.

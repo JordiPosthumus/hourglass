@@ -37,20 +37,28 @@
 
 ---
 
-## Reference 60-Minute Hardware Showcase
+## Informational 60-Minute Snapshots by Hardware Bracket
 
-Aggregate results measured on Jordi's private **135-question multimodal & agentic bank** (`222.1` single-pass available points across seeded repo bugfixes, multi-repo discovery, chart vision, math/logic, games, and rule-system challenges; zero private questions are distributed in this repo):
+Aggregate single-run snapshots measured on Jordi's private **135-question multimodal & agentic bank** (`222.1` single-pass available points across seeded repo bugfixes, multi-repo discovery, chart vision, math/logic, games, and rule-system challenges; **zero private questions are distributed in this repo** — you run Hourglass against your own private `tasks/` bank).
 
-| Model & Recipe | Hardware & Serving Stack | Thinking | Net Hourglass Score (`net-hour-v3`) | Solved / Attempted | Text / Vision Subtotals |
+Because most developers already own a fixed box or cluster and need to choose the best model + serving stack for *that* silicon, compare runs strictly **within identical hardware brackets** (see **[`jordisblog.com/posts/hourglass-by-hardware/`](https://jordisblog.com/posts/hourglass-by-hardware/)**):
+
+![Informational 60-Minute Hourglass Snapshots Separated by Hardware Bracket](docs/assets/hourglass-hardware-brackets.svg)
+
+| Hardware Bracket | Model & Recipe | Serving Stack & Effort | Net Score (`net-hour-v3`) | Solved / Completed | Text / Vision Subtotals |
 |---|---|---|---:|---:|---|
-| **[`DeepSeek-V4.1-Flash-1214 + TinyERC1`](https://jordisblog.com/posts/tinyerc1-1214/)** | `3× DGX Spark` TP3 · [`spark-ds41f`](https://github.com/christopherowen/spark-ds41f) `candidate-86` | High (`75`) | **`212.6`** `/ 222.1` | `130 / 131` (`99.2%`) | Text `150.8` · Vision `61.9` |
-| **`DeepSeek-V4.1-Flash-1214 Stock`** | `3× DGX Spark` TP3 · [`spark-ds41f`](https://github.com/christopherowen/spark-ds41f) `candidate-86` | High (`75`) | **`171.0`** `/ 222.1` | `106 / 108` (`98.1%`) | Text `119.0` · Vision `52.0` |
-| **`DeepSeek-V4.1-Flash-1017 Stock`** | `3× DGX Spark` TP3 · `vllm` | High (`75`) | **`100.7`** `/ 222.1` | `65` solved | Multimodal (`text` + `image`) |
-| **`Qwen3.8-Flash-Next hibrid48`** | `2× DGX Spark` RDMA TP2 · `vllm` | XHigh | **`96.2`** `/ 222.1` | `61` solved | Multimodal (`text` + `image`) |
-| **`Qwen3.8-Flash-Next 8-bit`** | `Apple M3 Ultra 512 GiB` · MLX | Medium | **`85.8`** `/ 222.1` | `55` solved | Multimodal (`text` + `image`) |
-| **`GLM-5.3-Flash EXL3 TensorFold`** | `2× DGX Spark` TP2 · TensorFold | Max | **`30.7`** `/ 222.1` | `21` solved | Text-only (`vision = 0`) |
+| **`3× DGX Spark`** (`TP=3` · `384 GB`) | **[`DeepSeek-V4.1-Flash-1214 + TinyERC1`](https://jordisblog.com/posts/tinyerc1-1214/)** | [`spark-ds41f`](https://github.com/christopherowen/spark-ds41f) `c86` · High (`75`) | **`212.6`** `/ 222.1` | `130 / 131` (`99.2%`) | Text `150.8` · Vision `61.9` |
+| **`3× DGX Spark`** (`TP=3` · `384 GB`) | **`DeepSeek-V4.1-Flash-1214 Stock`** | [`spark-ds41f`](https://github.com/christopherowen/spark-ds41f) `c86` · High (`75`) | **`171.0`** `/ 222.1` | `106 / 108` (`98.1%`) | Text `119.0` · Vision `52.0` |
+| **`3× DGX Spark`** (`TP=3` · `384 GB`) | **`Mistral 5 NemoChonk-Flash 422B Stock`** | [`spark-nemochonk`](https://github.com/JordiPosthumus/spark-nemochonk) `0.1.2` (`0-ULP`) · High | **`103.6`** `/ 222.1` | `66 / 68` (`97.1%`) | Text `78.8` · Vision `24.9` |
+| **`3× DGX Spark`** (`TP=3` · `384 GB`) | `DeepSeek-V4.1-Flash-1017 Stock` | [`spark-ds41f`](https://github.com/christopherowen/spark-ds41f) (Nov) · High (`75`) | **`100.7`** `/ 222.1` | `65 / 67` (`97.0%`) | Text `76.3` · Vision `24.4` |
+| **`2× DGX Spark`** (`TP=2` · `256 GB`) | **`Qwen3.8-Flash-Next hibrid48`** | `vllm` RDMA `TP=2` · XHigh | **`96.2`** `/ 222.1` | `61 / 62` (`98.4%`) | Text `72.8` · Vision `23.4` |
+| **`2× DGX Spark`** (`TP=2` · `256 GB`) | `DeepSeek-V4.1-Flash-1017` (`4-bit EXL3`) | EXL3 `TP=2` · High | **`37.2`** `/ 222.1` | `24.8 / 25` (`99.2%`) | Text `27.4` · Vision `9.8` |
+| **`2× DGX Spark`** (`TP=2` · `256 GB`) | `GLM-5.3-Flash EXL3 TensorFold` | TensorFold `TP=2` · Max | **`30.7`** `/ 222.1` | `21 / 21` (`100%`) | Text `23.5` · Vision `7.2` |
+| **`Apple M3 Ultra`** (`512 GiB`) | **`Qwen3.8-Flash-Next 8-bit`** | MLX (`GDN 0.7.0`) · Medium | **`85.8`** `/ 222.1` | `55 / 55` (`100%`) | Text `65.3` · Vision `20.6` |
+| **`Apple M3 Ultra`** (`512 GiB`) | `Qwen3.8-Flash-Next 8-bit` | `oMLX 0.7.3` · XHigh | **`72.0`** `/ 222.1` | `49 / 53` (`92.5%`) | Text `53.8` · Vision `18.2` |
+| **`1× DGX Spark`** (`TP=1` · `128 GB`) | **`Qwen3.8-Flash-Next`** | Repaired `MTP-2` | **`39.8`** `/ 222.1` | `27 / 27` (`100%`) | Text `30.0` · Vision `9.8` |
 
-> **Methodological note:** [`TinyERC1`](https://github.com/JordiPosthumus/ExamReflex) is a compact conditional-reasoning LoRA trained with clean-room synthetic data that preserves deep High-effort reasoning on hard multi-step problems while eliminating unproductive overthinking spirals — unlocking **+23 more completed attempts (`130` vs `106` solved)** and **`+41.6` net points** on identical `3× DGX Spark` hardware within the same 60-minute window. Read the full engineering write-up at **[`jordisblog.com/posts/tinyerc1-1214/`](https://jordisblog.com/posts/tinyerc1-1214/)**. Scores from different private question banks are not cross-comparable; always hold your own bank, hardware group, and `net-hour-v3` policy fixed when comparing models.
+> **Scope & variance note:** This table is an **informational, non-exhaustive snapshot** of runs logged so far (not every model has been tested on every hardware tier, and `4× DGX Spark TP=4` with newer `spark-ds41f` + [`TinyERC5`](https://jordisblog.com/posts/tinyerc5-1214/) has not been clocked yet). Each row is a **single 60-minute reading**, so normal run-to-run measurement error applies. Scores from different private question banks are never cross-comparable; always hold your own private bank, hardware bracket, and `net-hour-v3` policy fixed.
 
 ---
 
@@ -79,11 +87,12 @@ python3 hourglass.py init-demo
 Open **`http://127.0.0.1:4534` → Model settings** to auto-discover your local **LM Studio** library or inspect any **OpenAI-compatible `/v1` endpoint** (`vLLM`, `llama.cpp`, `oMLX`, `MLX-VLM`, `SGLang`, `DS4`), record the inference machine hardware, and start a timed run.
 
 <details>
-<summary><strong>Example <code>models.json</code> profiles (vLLM / DeepSeek-V4.1, LM Studio, MLX-VLM)</strong></summary>
+<summary><strong>Example <code>models.json</code> profiles (vLLM / DeepSeek-V4.1, Mistral 5 / NemoChonk-Flash, LM Studio)</strong></summary>
 
- Hourglass `4.1+` uses native **`pi-native-v1`** declarations (`stock_pi.py`). Two critical tips from [`docs/issues-for-agents.md`](docs/issues-for-agents.md):
+Hourglass `4.1+` uses native **`pi-native-v1`** declarations (`stock_pi.py`). Three critical tips from [`docs/issues-for-agents.md`](docs/issues-for-agents.md):
 - **Never blindfold multimodal models:** Always include `"image"` in `pi_model.input` (`["text", "image"]`) for vision-capable checkpoints so chart tasks use native vision instead of slow `bash` OCR fallbacks.
 - **vLLM output sizing & `store` compatibility:** Selecting `"backend": "vllm"` automatically sets `compat.supportsStore: false`, and setting `"output_budget": "server"` strips client `max_tokens` reservations so vLLM fills the exact remaining context window without prompt-budget HTTP 400 rejections.
+- **Mistral 5 / `NemoChonk-Flash` sampling & multi-turn reasoning:** Always pair `temperature: 1.0, top_p: 1.0` with **`min_p: 0.005`** (omitting `min_p` over Tekken's 262k vocabulary causes tail-token grammar degradation) and set `compat.requiresReasoningContentOnAssistantMessages: true`.
 
 ```json
 {
@@ -107,6 +116,32 @@ Open **`http://127.0.0.1:4534` → Model settings** to auto-discover your local 
         "reasoning": true,
         "input": ["text", "image"],
         "samplingParams": { "temperature": 1.0, "top_p": 0.95 }
+      }
+    },
+    {
+      "name": "nemochonk-flash-vllm",
+      "base_url": "http://127.0.0.1:8000/v1",
+      "model": "NemoChonkFlash",
+      "context_window": 1048576,
+      "max_tokens": 262144,
+      "sampling_era": "pi-native-v1",
+      "output_budget": "pi",
+      "pi_thinking_level": "high",
+      "inference_profile": {
+        "mapping_version": "pi-native-v1",
+        "backend": "vllm",
+        "backend_version": "spark-nemochonk-0.1.2",
+        "route": { "kind": "direct" }
+      },
+      "pi_model": {
+        "reasoning": true,
+        "input": ["text", "image"],
+        "samplingParams": { "temperature": 1.0, "top_p": 1.0, "min_p": 0.005 },
+        "compat": {
+          "thinkingFormat": "chat-template",
+          "requiresReasoningContentOnAssistantMessages": true,
+          "chatTemplateKwargs": { "enable_thinking": true, "reasoning_effort": "high" }
+        }
       }
     },
     {

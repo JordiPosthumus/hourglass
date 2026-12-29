@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.1.2 — 2026-12-29
+
+### Documentation, Hardware-Bracketed Showcase & Artwork Polish
+
+- **Like-hardware reference brackets & single-run variance guidance:** Replaced the mixed-hardware README showcase table with separate single-hardware brackets (`3× DGX Spark`, `2× DGX Spark`, `Apple M3 Ultra`, and `1× DGX Spark`), added [`docs/assets/hourglass-hardware-brackets.svg`](docs/assets/hourglass-hardware-brackets.svg) and refreshed [`docs/assets/hourglass-hero.jpg`](docs/assets/hourglass-hero.jpg), added lossless `Mistral 5 NemoChonk-Flash 422B-A24B` (`103.6` net pts on `3× Spark TP=3`), corrected `GLM-5.3-Flash EXL3` text/vision subtotals, and documented non-exhaustive scope and single-run measurement variance.
+- **Mistral 5 / `NemoChonk-Flash` `pi-native-v1` guidance:** Documented `min_p: 0.005` + `requiresReasoningContentOnAssistantMessages: true` setup in `README.md` and [`docs/issues-for-agents.md`](docs/issues-for-agents.md).
+- **Aligned `4.1.1+` docs with runtime defaults:** Synced [`docs/scoring.md`](docs/scoring.md), [`docs/methodology.md`](docs/methodology.md), and [`docs/agent-setup.md`](docs/agent-setup.md) with `no-question-timeout-v1` (`question_deadline.py`) and `python3 hourglass.py init-demo`.
+
 ## 4.1.1 — 2026-12-19
 
 ### Engine, Sandbox & Backend Improvements

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-label="Informational 60-minute Hourglass net-hour-v3 snapshots separated strictly into four single-hardware brackets: 3x DGX Spark (384 GB), 2x DGX Spark (256 GB), Apple M3 Ultra (512 GB), and 1x DGX Spark (128 GB)">
+  <rect width="1200" height="560" rx="12" fill="#0b0f14"/>
+  <rect x="24" y="18" width="1152" height="54" rx="6" fill="#131b24" stroke="#263343"/>
+  <rect x="24" y="18" width="6" height="54" fill="#c6e93b"/>
+  <text x="46" y="41" fill="#c6e93b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" letter-spacing="0.8">INFORMATIONAL 60-MINUTE SNAPSHOTS BY HARDWARE BRACKET (NET-HOUR-V3 · FROZEN PI 0.85.1)</text>
+  <text x="46" y="59" fill="#9fb0c3" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">Compare models only within identical silicon · Non-exhaustive grid · Single-run readings (run-to-run variance applies)</text>
+
+  <!-- Panel A: 3x DGX Spark (TP=3, 384 GB) -->
+  <rect x="24" y="88" width="564" height="202" rx="8" fill="#111822" stroke="#263343"/>
+  <text x="42" y="113" fill="#c6e93b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">A · 3x DGX SPARK TRIANGLE (TP=3 · 384 GB · MAX 222.1)</text>
+
+  <text x="42" y="138" fill="#eef4f8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">DS4.1-1214 + TinyERC1 (spark-ds41f)</text>
+  <rect x="42" y="144" width="380" height="16" rx="3" fill="#c6e93b"/>
+  <text x="430" y="156" fill="#c6e93b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">212.6 (130/131)</text>
+
+  <text x="42" y="178" fill="#d8e1ea" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">DS4.1-1214 Stock (spark-ds41f)</text>
+  <rect x="42" y="184" width="306" height="16" rx="3" fill="#5b7187"/>
+  <text x="356" y="196" fill="#d8e1ea" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">171.0 (106/108)</text>
+
+  <text x="42" y="218" fill="#8edfff" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">Mistral 5 NemoChonk-Flash 422B Stock (0.1.2)</text>
+  <rect x="42" y="224" width="185" height="16" rx="3" fill="#56a8cc"/>
+  <text x="235" y="236" fill="#8edfff" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">103.6 (66/68)</text>
+
+  <text x="42" y="258" fill="#9fb0c3" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">DS4.1-1017 Stock (Nov spark-ds41f)</text>
+  <rect x="42" y="264" width="180" height="14" rx="3" fill="#3f4f60"/>
+  <text x="230" y="275" fill="#9fb0c3" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">100.7 (65/67)</text>
+
+  <!-- Panel B: 2x DGX Spark (TP=2, 256 GB) -->
+  <rect x="612" y="88" width="564" height="202" rx="8" fill="#111822" stroke="#263343"/>
+  <text x="630" y="113" fill="#c6e93b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">B · 2x DGX SPARK DIRECT PAIR (TP=2 · 256 GB)</text>
+
+  <text x="630" y="142" fill="#eef4f8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">Qwen3.8-Flash-Next hibrid48 (RDMA TP=2 · XHigh)</text>
+  <rect x="630" y="149" width="340" height="18" rx="3" fill="#c6e93b"/>
+  <text x="978" y="162" fill="#c6e93b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">96.2 (61/62)</text>
+
+  <text x="630" y="190" fill="#d8e1ea" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">DS4.1-1017 4-bit EXL3 (TP=2 · High)</text>
+  <rect x="630" y="197" width="131" height="16" rx="3" fill="#5b7187"/>
+  <text x="769" y="209" fill="#d8e1ea" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">37.2 (24.8/25)</text>
+
+  <text x="630" y="236" fill="#9fb0c3" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">GLM-5.3-Flash EXL3 TensorFold (TP=2 · Max)</text>
+  <rect x="630" y="243" width="109" height="16" rx="3" fill="#3f4f60"/>
+  <text x="747" y="255" fill="#9fb0c3" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">30.7 (21/21)</text>
+
+  <!-- Panel C: Apple M3 Ultra (512 GB) -->
+  <rect x="24" y="306" width="564" height="196" rx="8" fill="#111822" stroke="#263343"/>
+  <text x="42" y="331" fill="#c6e93b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">C · APPLE M3 ULTRA DESKTOP (512 GB UNIFIED RAM)</text>
+
+  <text x="42" y="358" fill="#eef4f8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">Qwen3.8-Flash-Next 8-bit MLX (GDN 0.7 · Medium)</text>
+  <rect x="42" y="365" width="320" height="18" rx="3" fill="#c6e93b"/>
+  <text x="370" y="378" fill="#c6e93b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">85.8 (55/55)</text>
+
+  <text x="42" y="404" fill="#d8e1ea" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">Qwen3.8-Flash-Next 8-bit oMLX (0.7.3 · XHigh)</text>
+  <rect x="42" y="411" width="268" height="16" rx="3" fill="#5b7187"/>
+  <text x="318" y="423" fill="#d8e1ea" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">72.0 (49/53)</text>
+
+  <text x="42" y="448" fill="#9fb0c3" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">GLM-5.3-Flash oQ8 (27.5) · DS4.1-1017 Q4 (25.0)</text>
+  <rect x="42" y="455" width="102" height="14" rx="3" fill="#3f4f60"/>
+  <text x="152" y="466" fill="#9fb0c3" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">27.5 / 25.0</text>
+
+  <!-- Panel D: 1x DGX Spark (128 GB) -->
+  <rect x="612" y="306" width="564" height="196" rx="8" fill="#111822" stroke="#263343"/>
+  <text x="630" y="331" fill="#c6e93b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">D · 1x DGX SPARK SINGLE NODE (128 GB UNIFIED RAM)</text>
+
+  <text x="630" y="358" fill="#eef4f8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">Qwen3.8-Flash-Next (Repaired MTP-2)</text>
+  <rect x="630" y="365" width="280" height="18" rx="3" fill="#c6e93b"/>
+  <text x="918" y="378" fill="#c6e93b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">39.8 (27/27)</text>
+
+  <text x="630" y="404" fill="#d8e1ea" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">Qwen3.8-Flash-Next (Repaired MTP-3)</text>
+  <rect x="630" y="411" width="273" height="16" rx="3" fill="#5b7187"/>
+  <text x="911" y="423" fill="#d8e1ea" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">38.8 (26/26)</text>
+
+  <text x="630" y="448" fill="#9fb0c3" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">Qwen3.8-Flash-Next (Repaired MTP-4)</text>
+  <rect x="630" y="455" width="234" height="14" rx="3" fill="#3f4f60"/>
+  <text x="872" y="466" fill="#9fb0c3" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">33.3 (22.8/22)</text>
+
+  <!-- Footer -->
+  <rect x="24" y="514" width="1152" height="30" rx="5" fill="#131b24" stroke="#263343"/>
+  <text x="42" y="533" fill="#9fb0c3" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">Scores come from one private 135-question bank (222.1 single-pass pts; zero private questions shipped here). Not yet clocked: 4x DGX Spark (TP=4) + TinyERC5.</text>
+</svg>

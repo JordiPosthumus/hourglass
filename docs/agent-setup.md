@@ -22,16 +22,15 @@ Set the actual `base_url`, `model` and explicit output capacity. Set an accurate
 
 ## 3. Check the public demo
 
-Install the optional fixture:
+Install and certify the 3-modality synthetic starter demo (`demo-repo-bugfix`, `demo-chart-vision`, `demo-rule-system`):
 
 ```sh
-python3 scripts/install_demo.py
-python3 hourglass.py cert hello-world
+python3 hourglass.py init-demo
 ```
 
-The installer refuses to overwrite an existing demo. Certification should report that the clean calculator passes and the deliberately broken version fails. It does not prove model compatibility.
+(`init-demo` refuses to collide with an existing private bank; the minimal single-task calculator fixture `python3 scripts/install_demo.py && python3 hourglass.py cert hello-world` also remains available.) Certification confirms that clean code passes, seeded defects fail, and chart/rule schemas validate. It does not by itself prove model compatibility.
 
-Launch `./start-hourglass.sh` from the owner's Terminal and use the UI's read-only connection check. For an owner-authorized installation diagnostic, run `python3 hourglass.py run hello-world --model SAVED_MODEL_NAME`, replacing the placeholder with the saved alias. This CLI invocation is not a timed benchmark or a comparable score. Verify a real tool call, a final submission and a saved result. It uses inference and writes local diagnostic artifacts; it is excluded from the Questions tab's saved-run statistics.
+Launch `./start-hourglass.sh` from the owner's Terminal and use the UI's read-only connection check. For an owner-authorized installation diagnostic, run `python3 hourglass.py run demo-repo-bugfix --model SAVED_MODEL_NAME`, replacing the placeholder with the saved alias. This CLI invocation is not a timed benchmark or a comparable score. Verify a real tool call, a final submission and a saved result. It uses inference and writes local diagnostic artifacts; it is excluded from the Questions tab's saved-run statistics.
 
 Do not upgrade or regenerate the vendored Pi snapshot during setup. If its integrity check fails, inspect the mismatch and restore the expected release snapshot without overwriting unrelated user work. See [frozen Pi](frozen-pi.md).
 

@@ -42,13 +42,13 @@ These blocks are a way to describe the cadence, not separate timed rounds. Chall
 
 Each reference challenge has distinct pilot and held-out input variants, twelve answer choices, and two reference solving methods. Pilot model work is inspected for ambiguity, shortcuts and mistakes in the question. The scored input is held out from those pilots. This provides evidence of solvability; it does not establish uniform difficulty or freedom from every possible shortcut.
 
-**Implementation scope:** the public harness currently implements the regular difficulty waves. The challenge insertion and two-point challenge weight described here belong to the private version 2.2 reference installation and have not yet been ported to the public runtime. The public repository ships only the optional hello-world setup demonstration. The reference questions, inputs, answers and pilot traces remain private.
+**Implementation scope:** the public harness ships the 3-modality synthetic starter demo (`python3 hourglass.py init-demo`: `demo-repo-bugfix`, `demo-chart-vision`, `demo-rule-system`) plus `hourglass.py generate`, `intake`, and `intake-bundle` so users can author and certify their own private `tasks/` bank across all three modalities. Jordi's 135-question reference bank, held-out inputs, answer keys, and pilot traces remain strictly private.
 
 ## One clock across all waves
 
 The full ordered run shares 3,600 active seconds. Starting a question or reaching a challenge does not reset the clock. Thinking, tool calls, initialization, grading, errors and retries consume the budget; recorded pauses between resumes do not.
 
-Each question has a fifteen-minute total budget, bounded by the remaining one-hour run budget. There is no agent-turn cap. Configured model context and output limits still apply.
+New runs (`4.1.1+`, `no-question-timeout-v1`) do not impose an arbitrary per-question timer cutoff, bounding every turn solely by the remaining 3,600-second active run budget (older manifests recorded under `question-900s-auto-advance-v1` retain their 15-minute per-question cap). There is no agent-turn cap. Configured model context and output limits still apply.
 
 Each correct round attempt completed by the inclusive deadline earns its fixed authored weight, normally between one and two points; reference challenges earn two. Incorrect final answers lose one point each. Unfinished and unreached questions earn zero. Attempts are retained independently. Execution errors are recorded separately from incorrect answers. An early interrupted run is partial and is not extrapolated to a full hour. Consecutive incorrect answers do not stop a run.
 
@@ -60,6 +60,6 @@ Mixing difficulty and subjects improves the variety of the early sequence, but i
 
 For a comparison, hold bank content, exact order, repeat policy and scoring rules constant, and keep relevant harness, model and hardware settings equivalent or disclose their differences. New evaluations freeze their order and weights; resumed evaluations retain the saved sequence. Adding challenges creates a different bank and order fingerprint, so an older 100-question run should not be presented as directly equivalent to a new 120-question run.
 
-### Question budget (2.3.0)
+### Question budget history (`2.3.0` → `4.1.1+`)
 
-New runs use a 15-minute total question budget within the existing one-hour active run budget. Timeouts earn zero, are shown separately, and advance automatically. Answer accuracy excludes timeouts. Saved completed repeats retain their results. Interrupted tool traces remain available. The outer one-hour deadline always takes precedence. Live decode speed comes from passive server-log samples; it excludes tool and prefill time and cannot by itself establish contention.
+Runs recorded under `2.3.0`–`4.1.0` used a 15-minute (`900s`) per-question budget within the 1-hour active run budget (`question-900s-auto-advance-v1`); starting in `4.1.1`, new runs default to `no-question-timeout-v1` (`LIMIT_S = None`) so deep local prefill and reasoning turns are bounded solely by the 3,600-second active Hourglass clock while saved historical manifests retain their recorded policy. Live decode speed comes from passive server-log samples; it excludes tool and prefill time and cannot by itself establish contention.
